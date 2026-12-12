@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="lightsky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="45%" stop-color="#e0e7ff"/>
+      <stop offset="100%" stop-color="#fde68a"/>
+    </linearGradient>
+    <linearGradient id="dune1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f5d0a9" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#e29578" stop-opacity="0.85"/>
+    </linearGradient>
+    <linearGradient id="dune2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#c7d2fe" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#93c5fd" stop-opacity="0.8"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#lightsky)"/>
+  <circle cx="1440" cy="280" r="190" fill="#fef3c7" opacity="0.85"/>
+  <path d="M0 580 Q460 440 960 580 T1920 520 L1920 1080 L0 1080 Z" fill="url(#dune2)"/>
+  <path d="M0 720 Q520 560 1120 710 T1920 670 L1920 1080 L0 1080 Z" fill="url(#dune1)"/>
+  <path d="M0 860 Q640 770 1280 860 T1920 820 L1920 1080 L0 1080 Z" fill="#fef9ef" fill-opacity="0.65"/>
+</svg>

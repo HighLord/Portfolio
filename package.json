@@ -1,0 +1,11 @@
+{
+  "name": "lawrence-portfolio-os",
+  "version": "2.0.0",
+  "description": "Lawrence Chinaka Portfolio - macOS Desktop & iPhone Mobile Interactive OS",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "author": "Lawrence Chinaka",
+  "license": "MIT"
+}

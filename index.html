@@ -1,39 +1,286 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="en" data-theme="dark" data-accent="blue" data-layout="auto">
 <head>
-    <meta charset='utf-8'>
-    <meta http-equiv='X-UA-Compatible' content='IE=edge'>
-    <title>Lawrence Chinaka</title>
-    <meta name='viewport' content='width=device-width, initial-scale=1'>
-    <link rel='stylesheet' type='text/css' media='screen' href='/css/main.css'>
-    <script src="https://code.jquery.com/jquery-3.6.1.min.js" crossorigin="anonymous"></script>
-    <script src='https://kit.fontawesome.com/a9d42fc68f.js' crossorigin="anonymous"></script>
-    <script src='/js/main.js'></script>
-</head> 
-
+  <meta charset="utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <title>Lawrence Chinaka — Portfolio OS</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="description" content="Lawrence Chinaka — Full-Stack Web Developer & Designer. Interactive macOS & iPhone Portfolio OS." />
+  <meta name="theme-color" content="#000000" />
+  <link rel="stylesheet" href="/css/os.css" />
+  <script src="/js/data.js" defer></script>
+  <script src="/js/storage.js" defer></script>
+  <script src="/js/apps.js" defer></script>
+  <script src="/js/os.js" defer></script>
+</head>
 <body>
-    <div class="splash">
-        <h1 class="splash-header">Lawrence Chinaka&nbsp;<span class="fragile">Portfolio</span></h1>
+  <!-- Boot Screen (macOS Desktop / iPhone Mobile) -->
+  <div id="boot-screen" class="boot-screen" aria-label="System Booting">
+    <div class="boot-inner">
+      <div class="boot-apple" aria-hidden="true">
+        <svg viewBox="0 0 170 170" fill="currentColor">
+          <path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.13-1.9-14.34-6.08-3.69-3.03-7.61-7.79-11.77-14.28-5.04-7.82-9.17-16.86-12.4-27.14-3.22-10.28-4.83-19.99-4.83-29.13 0-10.67 2.68-19.65 8.05-26.95 5.36-7.3 12.16-11.12 20.38-11.46 4.46 0 9.64 1.37 15.54 4.12 5.9 2.75 9.69 4.16 11.38 4.24 1.34 0 5.54-1.63 12.6-4.9 7.05-3.26 13-4.63 17.85-4.12 13.18 1.07 23.09 6.26 29.74 15.58-11.79 7.15-17.61 16.99-17.46 29.51.14 9.85 3.82 18.04 11.03 24.58 5.05 4.62 10.97 7.62 17.76 9.01-1.43 4.16-3.04 8.09-4.83 11.8zM119.22 31.01c0 7.75-2.83 14.99-8.48 21.71-6.82 7.98-15.07 12.58-24.02 11.85-.12-.95-.18-1.95-.18-3.01 0-7.43 3.24-15.38 9.01-21.92 2.91-3.34 6.61-6.11 11.1-8.33 4.48-2.21 8.72-3.43 12.71-3.66.12 1.13.18 2.25.18 3.36z"/>
+        </svg>
+      </div>
+      <div class="boot-progress-track">
+        <div id="boot-progress-bar" class="boot-progress-bar"></div>
+      </div>
+      <p id="boot-status-text" class="boot-status-text">Starting Portfolio OS…</p>
     </div>
-    <div class="main">
-        <div class="container" id="container">
-            <div class="display"><i class="fa-solid fa-square l"></i> LIGHT &nbsp; <i class="fa-solid fa-square d lcode"></i> DARK</div>
-            <h1 class="header">Lawrence Chinaka</h1>
-            <h4>Designer & Developer</h4>
-            <h5 id="home" style="font-size: 20px;">&bullet;</h5>
-            <h5 id="project">Projects</h5>
-            <h5 id="info">Info</h5>
-            <h5 id="contact">Contact <i class="fa-solid fa-envelope fa-beat fa-fade"></i></h5>
-            <section class="section1" id="changes">
-                <p>I am a Full-Stack web developer and designer; intent on building beautiful applications with
-                    excellent user experiences. I believe web design can be more diverse and inspiring. I am on a
-                    mission to present the possibilities of web design while pursuing new expressions from the backend
-                    to the frontend.</p>
-            </section>
+  </div>
+
+  <!-- Wallpaper Layer -->
+  <div id="os-wallpaper" class="os-wallpaper" aria-hidden="true"></div>
+  <div class="os-wallpaper-scrim" aria-hidden="true"></div>
+
+  <!-- Toast / Native Action Banner -->
+  <div id="os-toast" class="os-toast" role="status" aria-live="polite"></div>
+
+  <!-- ==================== DESKTOP (macOS) SHELL ==================== -->
+  <div id="desktop-shell" class="desktop-shell">
+    <!-- macOS Top Menu Bar -->
+    <header class="mac-menubar">
+      <div class="mac-menubar-left">
+        <div class="mac-menu-trigger-wrap">
+          <button id="mac-apple-btn" class="mac-menu-btn mac-apple-btn" aria-label="Apple Menu" data-menu="apple">
+            <svg viewBox="0 0 170 170" fill="currentColor" width="14" height="14">
+              <path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.13-1.9-14.34-6.08-3.69-3.03-7.61-7.79-11.77-14.28-5.04-7.82-9.17-16.86-12.4-27.14-3.22-10.28-4.83-19.99-4.83-29.13 0-10.67 2.68-19.65 8.05-26.95 5.36-7.3 12.16-11.12 20.38-11.46 4.46 0 9.64 1.37 15.54 4.12 5.9 2.75 9.69 4.16 11.38 4.24 1.34 0 5.54-1.63 12.6-4.9 7.05-3.26 13-4.63 17.85-4.12 13.18 1.07 23.09 6.26 29.74 15.58-11.79 7.15-17.61 16.99-17.46 29.51.14 9.85 3.82 18.04 11.03 24.58 5.05 4.62 10.97 7.62 17.76 9.01-1.43 4.16-3.04 8.09-4.83 11.8zM119.22 31.01c0 7.75-2.83 14.99-8.48 21.71-6.82 7.98-15.07 12.58-24.02 11.85-.12-.95-.18-1.95-.18-3.01 0-7.43 3.24-15.38 9.01-21.92 2.91-3.34 6.61-6.11 11.1-8.33 4.48-2.21 8.72-3.43 12.71-3.66.12 1.13.18 2.25.18 3.36z"/>
+            </svg>
+          </button>
+          <div id="menu-apple" class="mac-dropdown">
+            <button data-action="open-about">About Lawrence's Mac</button>
+            <div class="mac-dropdown-sep"></div>
+            <button data-action="open-app" data-app="settings">System Settings…</button>
+            <button data-action="open-app" data-app="photos">Change Wallpaper…</button>
+            <div class="mac-dropdown-sep"></div>
+            <button data-action="toggle-launchpad">Launchpad</button>
+            <button data-action="replay-boot">Restart Portfolio OS…</button>
+          </div>
         </div>
+
+        <span id="mac-active-app" class="mac-active-app">Finder</span>
+
+        <div class="mac-menu-trigger-wrap">
+          <button class="mac-menu-btn" data-menu="file">Apps</button>
+          <div id="menu-file" class="mac-dropdown">
+            <button data-action="open-app" data-app="safari">Safari Browser</button>
+            <button data-action="open-app" data-app="notes">Notes (Skills &amp; Bio)</button>
+            <button data-action="open-app" data-app="photos">Photos &amp; Wallpapers</button>
+            <button data-action="open-app" data-app="settings">Settings</button>
+            <div class="mac-dropdown-sep"></div>
+            <button data-action="close-all">Close All Windows</button>
+          </div>
+        </div>
+
+        <div class="mac-menu-trigger-wrap">
+          <button class="mac-menu-btn" data-menu="view">View</button>
+          <div id="menu-view" class="mac-dropdown">
+            <button data-action="toggle-theme">Toggle Light / Dark Mode</button>
+            <button data-action="preview-iphone">Switch to iPhone View</button>
+            <div class="mac-dropdown-sep"></div>
+            <button data-action="toggle-launchpad">Show Launchpad</button>
+            <button data-action="minimize-all">Minimize All Windows</button>
+          </div>
+        </div>
+
+        <div class="mac-menu-trigger-wrap">
+          <button class="mac-menu-btn" data-menu="contact">Connect</button>
+          <div id="menu-contact" class="mac-dropdown">
+            <button data-action="native-link" data-app="phone">Call (+234 906 586 1653)</button>
+            <button data-action="native-link" data-app="mail">Send Email</button>
+            <button data-action="native-link" data-app="whatsapp">WhatsApp Chat</button>
+            <div class="mac-dropdown-sep"></div>
+            <button data-action="native-link" data-app="linkedin">LinkedIn Profile</button>
+            <button data-action="native-link" data-app="github">GitHub Profile</button>
+            <button data-action="native-link" data-app="twitter">X / Twitter</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mac-menubar-right">
+        <button id="mac-theme-toggle" class="mac-status-btn" title="Toggle Dark / Light Mode" aria-label="Toggle Dark or Light Mode">
+          <span id="mac-theme-icon"></span>
+        </button>
+        <button id="mac-mode-switch" class="mac-status-btn mac-mode-pill" title="Preview iPhone Mobile UI" aria-label="Preview iPhone Mobile UI">
+          <span>iPhone View</span>
+        </button>
+        <button id="mac-cc-btn" class="mac-status-btn" title="Control Center" aria-label="Control Center">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M4 7h10M18 7h2M4 17h2M10 17h10"/>
+            <circle cx="16" cy="7" r="2.2"/>
+            <circle cx="8" cy="17" r="2.2"/>
+          </svg>
+        </button>
+        <div class="mac-status-static" title="Wi-Fi Connected">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+            <path d="M12 18.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm-4.24-2.83a6 6 0 0 1 8.48 0 .75.75 0 0 0 1.06-1.06 7.5 7.5 0 0 0-10.6 0 .75.75 0 1 0 1.06 1.06zm-3.18-3.18a10.5 10.5 0 0 1 14.84 0 .75.75 0 1 0 1.06-1.06 12 12 0 0 0-16.96 0 .75.75 0 0 0 1.06 1.06zm-3.18-3.18a15 15 0 0 1 21.2 0 .75.75 0 1 0 1.06-1.06 16.5 16.5 0 0 0-23.32 0 .75.75 0 1 0 1.06 1.06z"/>
+          </svg>
+        </div>
+        <div class="mac-status-static mac-battery" title="Battery 98%">
+          <span class="battery-pct">98%</span>
+          <span class="battery-icon"><span></span></span>
+        </div>
+        <span id="mac-clock" class="mac-clock">Sat Dec 12 6:59 AM</span>
+      </div>
+    </header>
+
+    <!-- Desktop Control Center Popover -->
+    <div id="mac-control-center" class="mac-control-center" hidden>
+      <div class="cc-grid">
+        <button id="cc-theme-btn" class="cc-tile">
+          <span class="cc-icon" id="cc-theme-icon"></span>
+          <div>
+            <strong>Appearance</strong>
+            <small id="cc-theme-label">Dark Mode</small>
+          </div>
+        </button>
+        <button id="cc-layout-btn" class="cc-tile">
+          <span class="cc-icon">📱</span>
+          <div>
+            <strong>Device View</strong>
+            <small>Switch to iPhone</small>
+          </div>
+        </button>
+        <button class="cc-tile" data-action="open-app" data-app="photos">
+          <span class="cc-icon">🖼️</span>
+          <div>
+            <strong>Wallpaper</strong>
+            <small>Open Photos</small>
+          </div>
+        </button>
+        <button class="cc-tile" data-action="open-app" data-app="settings">
+          <span class="cc-icon">⚙️</span>
+          <div>
+            <strong>Settings</strong>
+            <small>Customize OS</small>
+          </div>
+        </button>
+      </div>
+      <div class="cc-card-row">
+        <span>Status</span>
+        <span class="cc-online-pill"><i class="status-dot"></i> Open to Remote / Full-Time</span>
+      </div>
     </div>
 
-</body>
+    <!-- Desktop Icons Grid (Portfolio Apps + Core Shortcuts) -->
+    <main id="mac-desktop" class="mac-desktop">
+      <div id="mac-desktop-icons" class="mac-desktop-icons" aria-label="Portfolio Apps"></div>
+      <!-- Subtle Desktop Welcome Widget -->
+      <aside id="mac-desktop-widget" class="mac-desktop-widget">
+        <div class="widget-badge"><span class="status-dot"></span> Available for Opportunities</div>
+        <h1>Lawrence Chinaka</h1>
+        <p class="widget-role">Full-Stack Web Developer &amp; Designer</p>
+        <p class="widget-bio">Building expressive web applications from backend architecture to interactive frontend craft.</p>
+        <div class="widget-actions">
+          <button class="widget-btn primary" data-action="open-app" data-app="notes">Skills &amp; Bio</button>
+          <button class="widget-btn" data-action="open-app" data-app="safari">Open Safari</button>
+          <button class="widget-btn" data-action="open-app" data-app="photos">Wallpapers</button>
+        </div>
+      </aside>
+      <!-- Open Windows Container -->
+      <div id="mac-windows-layer" class="mac-windows-layer"></div>
+    </main>
 
+    <!-- Launchpad Overlay -->
+    <div id="mac-launchpad" class="mac-launchpad" hidden>
+      <div class="launchpad-search-wrap">
+        <input id="launchpad-search" type="search" placeholder="Search apps &amp; projects…" autocomplete="off" />
+      </div>
+      <div id="launchpad-grid" class="launchpad-grid"></div>
+      <p class="launchpad-hint">Click anywhere outside an icon or press Esc to close</p>
+    </div>
+
+    <!-- macOS Bottom Dock -->
+    <nav class="mac-dock-wrap" aria-label="macOS Dock">
+      <div id="mac-dock" class="mac-dock"></div>
+    </nav>
+  </div>
+
+  <!-- ==================== MOBILE (iPhone) SHELL ==================== -->
+  <div id="mobile-shell" class="mobile-shell">
+    <div id="iphone-device" class="iphone-device">
+      <!-- iPhone Status Bar & Dynamic Island -->
+      <header class="ios-statusbar">
+        <span id="ios-clock" class="ios-time">6:59</span>
+        <div id="ios-dynamic-island" class="ios-dynamic-island">
+          <span class="island-dot"></span>
+          <span id="island-label" class="island-label">Lawrence OS</span>
+        </div>
+        <div class="ios-status-icons">
+          <svg viewBox="0 0 18 12" width="16" height="11" fill="currentColor" aria-hidden="true">
+            <rect x="0" y="8" width="3" height="4" rx="1"/>
+            <rect x="4.5" y="5.5" width="3" height="6.5" rx="1"/>
+            <rect x="9" y="3" width="3" height="9" rx="1"/>
+            <rect x="13.5" y="0" width="3" height="12" rx="1"/>
+          </svg>
+          <span class="ios-5g">5G</span>
+          <span class="ios-battery"><span></span></span>
+        </div>
+      </header>
+
+      <!-- Desktop Preview Back Bar (Only shown when forcing iPhone View on Desktop) -->
+      <button id="iphone-exit-preview" class="iphone-exit-preview" hidden title="Return to macOS Desktop">
+        ← Back to Mac Desktop
+      </button>
+
+      <!-- iPhone Home Screen Pages -->
+      <main id="ios-homescreen" class="ios-homescreen">
+        <div id="ios-pages-track" class="ios-pages-track">
+          <!-- Page 1: Profile Widget + Primary Portfolio & Social Apps -->
+          <section class="ios-page" data-page="0">
+            <div class="ios-widget-card" data-action="open-app" data-app="notes">
+              <div class="ios-widget-top">
+                <div>
+                  <span class="ios-widget-kicker">PORTFOLIO OS</span>
+                  <h2>Lawrence Chinaka</h2>
+                  <p>Designer &amp; Full-Stack Dev</p>
+                </div>
+                <button id="ios-quick-theme" class="ios-widget-theme-btn" type="button" aria-label="Toggle Light/Dark Mode"></button>
+              </div>
+              <div class="ios-widget-footer">
+                <span class="ios-avail-pill"><i class="status-dot"></i> Open to Remote / Full-Time</span>
+                <span class="ios-widget-cta">Skills &amp; Bio ›</span>
+              </div>
+            </div>
+            <div id="ios-grid-page-0" class="ios-app-grid"></div>
+          </section>
+
+          <!-- Page 2: More Portfolio Apps & System Apps -->
+          <section class="ios-page" data-page="1">
+            <div class="ios-section-label">Projects &amp; Utilities</div>
+            <div id="ios-grid-page-1" class="ios-app-grid"></div>
+          </section>
+        </div>
+
+        <!-- Page Dots -->
+        <div id="ios-page-dots" class="ios-page-dots" role="tablist" aria-label="Home Screen Pages">
+          <button class="ios-dot active" data-page="0" aria-label="Page 1"></button>
+          <button class="ios-dot" data-page="1" aria-label="Page 2"></button>
+        </div>
+
+        <!-- iPhone Bottom Dock -->
+        <nav class="ios-dock-wrap" aria-label="iPhone Dock">
+          <div id="ios-dock" class="ios-dock"></div>
+        </nav>
+      </main>
+
+      <!-- iPhone Active Full-Screen App Sheet -->
+      <section id="ios-app-view" class="ios-app-view" hidden aria-live="polite">
+        <div class="ios-app-header">
+          <button id="ios-app-back" class="ios-app-back" type="button">
+            <span>‹</span> Home
+          </button>
+          <span id="ios-app-title" class="ios-app-title">App</span>
+          <div id="ios-app-header-extra" class="ios-app-header-extra"></div>
+        </div>
+        <div id="ios-app-body" class="ios-app-body"></div>
+      </section>
+
+      <!-- iPhone Home Indicator Bar -->
+      <div class="ios-home-bar-wrap">
+        <button id="ios-home-indicator" class="ios-home-indicator" type="button" aria-label="Return to Home Screen"></button>
+      </div>
+    </div>
+  </div>
+</body>
 </html>
