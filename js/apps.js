@@ -28,29 +28,68 @@ window.PortfolioApps = (() => {
 
   // ==================== 1. PORTFOLIO PROJECT APP ====================
   function renderProjectApp(container, app, os) {
-    let activeTab = app.isLocal ? 'live' : 'info';
+    let activeTab = 'info';
 
     function render() {
       const techTags = (app.tech || [])
         .map((t) => `<span class="tag-pill">${escapeHtml(t)}</span>`)
         .join('');
 
+      const isMobile = typeof os.isMobileEffective === 'function'
+        ? os.isMobileEffective()
+        : document.documentElement.getAttribute('data-effective-device') === 'mobile';
+
+      const showInfoView = !app.isLocal || activeTab === 'info';
+      const isLiveActive = Boolean(app.isLocal && activeTab === 'live');
+
+      if (isMobile && typeof os.setIosAppChrome === 'function') {
+        os.setIosAppChrome({
+          backLabel: isLiveActive ? 'Overview & Stack' : 'Home',
+          onBack: isLiveActive
+            ? () => {
+                activeTab = 'info';
+                render();
+              }
+            : null,
+          title: isLiveActive ? app.name : null,
+          hideYear: isLiveActive,
+          liveMode: isLiveActive
+        });
+      }
+
       container.innerHTML = `
-        <div class="proj-app">
-          <div class="proj-toolbar">
-            <div class="proj-tabs">
-              ${app.isLocal ? `<button class="proj-tab ${activeTab === 'live' ? 'active' : ''}" data-tab="live">Live App</button>` : ''}
-              <button class="proj-tab ${activeTab === 'info' ? 'active' : ''}" data-tab="info">Overview &amp; Stack</button>
+        <div class="proj-app ${isMobile ? 'is-mobile-view' : ''} ${showInfoView ? 'showing-info' : 'showing-live'}">
+          ${
+            isLiveActive
+              ? (!isMobile
+                  ? `
+            <div class="proj-compact-bar">
+              <button class="proj-back-btn" type="button" data-tab="info">
+                <span>‹</span> Overview &amp; Stack
+              </button>
+              <span class="proj-compact-title">${escapeHtml(app.name)}</span>
+              <div class="proj-compact-actions">
+                <button class="os-btn small" data-action="reload" title="Reload App">↻</button>
+                <a class="os-btn small primary" href="${escapeHtml(app.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>
+              </div>
             </div>
-            <div class="proj-toolbar-actions">
-              ${app.isLocal && activeTab === 'live' ? '<button class="os-btn small" data-action="reload">↻ Reload</button>' : ''}
-              ${!app.isLocal ? '<button class="os-btn small" data-action="open-safari">Open in Safari</button>' : ''}
-              <a class="os-btn small primary" href="${escapeHtml(app.url)}" target="_blank" rel="noopener noreferrer">Open New Tab ↗</a>
+          `
+                  : '')
+              : `
+            <div class="proj-toolbar">
+              <div class="proj-tabs">
+                <button class="proj-tab active" data-tab="info">Overview &amp; Stack</button>
+              </div>
+              <div class="proj-toolbar-actions">
+                ${!app.isLocal ? '<button class="os-btn small" data-action="open-safari">Open in Safari</button>' : ''}
+                <a class="os-btn small primary" href="${escapeHtml(app.url)}" target="_blank" rel="noopener noreferrer">Open New Tab ↗</a>
+              </div>
             </div>
-          </div>
+          `
+          }
           <div class="proj-stage">
             ${
-              activeTab === 'live' && app.isLocal
+              !showInfoView && app.isLocal
                 ? `<iframe class="proj-iframe" src="${escapeHtml(app.url)}" title="${escapeHtml(app.name)}" loading="eager"></iframe>`
                 : `
                 <div class="proj-showcase">
@@ -73,7 +112,7 @@ window.PortfolioApps = (() => {
                   <div class="proj-cta-row">
                     ${
                       app.isLocal
-                        ? '<button class="os-btn primary" data-tab="live">Launch Interactive App</button>'
+                        ? '<button class="os-btn primary" data-tab="live">Live App</button>'
                         : `<a class="os-btn primary" href="${escapeHtml(app.url)}" target="_blank" rel="noopener noreferrer">Launch External Project ↗</a>
                            <button class="os-btn" data-action="open-safari">Preview in Safari</button>`
                     }
@@ -102,8 +141,12 @@ window.PortfolioApps = (() => {
 
       const safariBtn = container.querySelector('[data-action="open-safari"]');
       if (safariBtn) {
-        safariBtn.addEventListener('click', () => {
-          os.openApp('safari', { url: app.url });
+        safariBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          const targetUrl = app.url || app.href || '';
+          if (targetUrl && typeof os.openApp === 'function') {
+            os.openApp('safari', { url: targetUrl });
+          }
         });
       }
     }
@@ -113,7 +156,7 @@ window.PortfolioApps = (() => {
 
   // ==================== 2. SAFARI WEB BROWSER ====================
   function renderSafariApp(container, _app, _os, initialPayload) {
-    const startUrl = (initialPayload && initialPayload.url) || 'about:start';
+    const startUrl = (initialPayload && (initialPayload.url || initialPayload.href)) || 'about:start';
     const state = {
       tabs: [
         {

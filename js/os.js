@@ -9,6 +9,8 @@ window.PortfolioOS = (() => {
   let activeIosAppId = null;
   let iosPage = 0;
   let toastTimer = null;
+  let customIosBackHandler = null;
+  let currentIosApp = null;
 
   const $ = (sel) => document.querySelector(sel);
 
@@ -30,7 +32,7 @@ window.PortfolioOS = (() => {
 
     const exitPreviewBtn = $('#iphone-exit-preview');
     if (exitPreviewBtn) {
-      exitPreviewBtn.hidden = !(settings.layoutMode === 'mobile' && window.innerWidth >= 768);
+      exitPreviewBtn.hidden = !(settings.layoutMode === 'mobile' && window.innerWidth >= 768 && !activeIosAppId);
     }
 
     const wallpaperUrl = effectiveMobile ? settings.mobileWallpaper : settings.desktopWallpaper;
@@ -174,6 +176,11 @@ window.PortfolioOS = (() => {
 
     if (app.kind === 'native') {
       triggerNativeApp(appId);
+      return;
+    }
+
+    if (app.kind === 'external' && !(payload && (payload.url || payload.href))) {
+      window.open(app.url, '_blank', 'noopener,noreferrer');
       return;
     }
 
@@ -588,6 +595,32 @@ window.PortfolioOS = (() => {
     });
   }
 
+  function setIosAppChrome(opts = {}) {
+    const view = $('#ios-app-view');
+    const backBtn = $('#ios-app-back');
+    const titleEl = $('#ios-app-title');
+    const extra = $('#ios-app-header-extra');
+    if (!backBtn || !titleEl) return;
+
+    const label = opts.backLabel || 'Home';
+    backBtn.innerHTML = `<span>‹</span> ${label}`;
+    customIosBackHandler = typeof opts.onBack === 'function' ? opts.onBack : null;
+
+    if (opts.title !== undefined && opts.title !== null) {
+      titleEl.textContent = opts.title;
+    } else if (currentIosApp) {
+      titleEl.textContent = currentIosApp.name;
+    }
+
+    if (extra && currentIosApp) {
+      extra.innerHTML = opts.hideYear || !currentIosApp.year ? '' : `<span class="ios-app-year">${currentIosApp.year}</span>`;
+    }
+
+    if (view) {
+      view.classList.toggle('live-app-open', Boolean(opts.liveMode));
+    }
+  }
+
   function openIosApp(app, payload) {
     const view = $('#ios-app-view');
     const title = $('#ios-app-title');
@@ -596,9 +629,16 @@ window.PortfolioOS = (() => {
     if (!view || !title || !body) return;
 
     activeIosAppId = app.id;
+    currentIosApp = app;
+    customIosBackHandler = null;
+    applySettingsToDom();
     title.textContent = app.name;
     if (extra) {
       extra.innerHTML = app.year ? `<span class="ios-app-year">${app.year}</span>` : '';
+    }
+    const backBtn = $('#ios-app-back');
+    if (backBtn) {
+      backBtn.innerHTML = '<span>‹</span> Home';
     }
     body.innerHTML = '';
     AppsUI.renderAppBody(body, app, api, payload);
@@ -610,11 +650,23 @@ window.PortfolioOS = (() => {
   function closeIosApp() {
     const view = $('#ios-app-view');
     if (!view || view.hidden) return;
+    customIosBackHandler = null;
+    currentIosApp = null;
     view.classList.remove('open');
+    view.classList.remove('live-app-open');
     activeIosAppId = null;
+    applySettingsToDom();
     setTimeout(() => {
       if (!activeIosAppId) view.hidden = true;
     }, 240);
+  }
+
+  function handleIosBackClick() {
+    if (typeof customIosBackHandler === 'function') {
+      customIosBackHandler();
+      return;
+    }
+    closeIosApp();
   }
 
   // ==================== MENU BAR, CLOCK & EVENTS ====================
@@ -747,7 +799,7 @@ window.PortfolioOS = (() => {
       );
     }
 
-    $('#ios-app-back')?.addEventListener('click', closeIosApp);
+    $('#ios-app-back')?.addEventListener('click', handleIosBackClick);
     $('#ios-home-indicator')?.addEventListener('click', closeIosApp);
 
     window.addEventListener('resize', applySettingsToDom);
@@ -820,6 +872,8 @@ window.PortfolioOS = (() => {
     openApp,
     triggerNativeApp,
     getSettings: () => settings,
+    isMobileEffective,
+    setIosAppChrome,
     updateSettings,
     resetSettings,
     setWallpaper,
