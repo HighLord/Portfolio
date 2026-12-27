@@ -1,1532 +1,308 @@
-if (window.onload) {
-    myFunction();
+/* ==========================================================================
+   Sports Predictions V4 - Reactive Console & Live Event Engine
+   ========================================================================== */
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initSportsApp);
 } else {
-    $(document).ready(myFunction);
+    initSportsApp();
 }
 
-function myFunction() {
+function initSportsApp() {
+    // --- DOM References ---
+    const selStrictness = document.getElementById('mySelect');
+    const selSlipSize = document.getElementById('mySelect2');
+    const selDay = document.getElementById('mySelect3');
+    const selSport = document.getElementById('mySelect4');
     const selOdds = document.getElementById('mySelect5');
-    for (let tenths = 11; tenths <= 41; tenths++) {
-        const odd = (tenths / 10).toFixed(1); // whole-number steps avoid floating-point drift
-        const option = document.createElement('option');
-        option.value = odd;
-        option.text = 'Less than ' + odd + ' Odds';
-        selOdds.appendChild(option);
-    }
-
-    const selType = document.getElementById('mySelect6');
-    function updateOptions(selectElement) {
-        selType.innerHTML = ''; // Clear existing options
-
-        if (selectElement.value == 'football' || selectElement.value == 'icehockey' || selectElement.value == 'handball') {
-            const option_1 = document.createElement('option');
-            option_1.value = 'winner';
-            option_1.text = 'Winner';
-            selType.appendChild(option_1);
-
-            const option_2 = document.createElement('option');
-            option_2.value = 'double_chance';
-            option_2.text = 'Double Chance';
-            selType.appendChild(option_2);
-
-            const option_3 = document.createElement('option');
-            option_3.value = 'draw';
-            option_3.text = 'Draws';
-            selType.appendChild(option_3);
-        }
-        else {
-            const option = document.createElement('option');
-            option.value = 'winner';
-            option.text = 'Winner';
-            selType.appendChild(option);
-        }
-    }
-    document.getElementById('mySelect4').addEventListener('change', function () {
-        updateOptions(this);
-    });
-
-    updateOptions(document.getElementById('mySelect4'));
-
-    const bell = document.querySelector('.fa-refresh');
-    const count = document.querySelector('.count');
-    const notification = document.querySelector('.notify-text');
-    const result = document.getElementById('result');
-
-    let allData = [];
-    let sug;
-    let reload = false;
-    let clickCount = 0;
-
-    [bell, count].forEach((element) => {
-        element.addEventListener('click', () => {
-            if (reload === false) {
-                clickCount++;
-                reload = true;
-                (async () => {
-                    if (result.innerHTML === '' || result.innerHTML.length > 37) sug = result.innerHTML;
-                    result.style.textAlign = 'center';
-                    result.innerHTML = '<i class="fa fa-spinner fa-spin"></i>';
-
-                    try {
-                        if (Object.values(allData).length > 0 && clickCount > 5) {
-                            allData = [];
-                            clickCount = 0;
-                        }
-
-                        if (Object.values(allData).length == 0) {
-                            allData = await manageGame("get", null, null);
-                        }
-
-                        if (reload === true) {
-                            result.innerHTML = null;
-                            result.style.textAlign = 'left';
-
-                            const input = document.createElement('input');
-                            input.id = "input";
-                            input.type = 'text';
-                            input.list = '';
-                            input.placeholder = 'Start typing a team name';
-                            input.style.padding = '10px 10px';
-                            input.style.width = '280px';
-                            input.style.border = 'none';
-                            input.style.outline = 'none';
-                            input.style.fontSize = '12px';
-                            input.style.textAlign = 'center';
-                            input.style.borderRadius = '5px';
-                            input.autocomplete = 'off';
-
-                            result.appendChild(input);
-
-                            const scroll = document.createElement('div');
-                            scroll.id = "scroll";
-
-                            const datalist = document.createElement('datalist')
-                            datalist.id = "game";
-                            input.setAttribute('list', 'game');
-
-                            scroll.appendChild(datalist);
-                            result.appendChild(scroll);
-
-                            Object.entries(allData).forEach(([key, subArrays]) => {
-                                const gameDiv = document.createElement("option");
-                                gameDiv.id = 'gamediv';
-                                gameDiv.value = subArrays[subArrays.length - 1];
-                                gameDiv.textContent = subArrays[subArrays.length - 1] + ` expires ${formatTime(key)} `;
-                                datalist.appendChild(gameDiv);
-
-                                subArrays.forEach((item, index) => {
-                                    if (item.log) {
-                                        gameDiv.dataset[`teamA${index}`] = item.log.team1;
-                                        gameDiv.dataset[`teamB${index}`] = item.log.team2;
-                                    }
-                                });
-                                gameDiv.dataset[`identifier`] = subArrays[subArrays.length - 1];
-
-
-                                gameDiv.onclick = function () {
-                                    searchText.value = input.value;
-                                    input.value = gameDiv.value;
-                                    result.style.textAlign = 'left';
-                                    reload = false;
-
-                                    datalist.style.display = 'none';
-
-                                    Object.keys(allData).forEach(key => {
-                                        const array = allData[key]
-
-                                        if (array[array.length - 1] === gameDiv.value) {
-                                            generateResults(array);
-
-                                            $(notification).toggle('500');
-                                            toggleBlur();
-                                            searchAndScroll();
-                                        }
-                                    });
-                                }
-                            });
-
-                            ['input', 'click'].forEach(eventType => {
-                                input.addEventListener(eventType, () => {
-                                    datalist.style.display = 'block';
-
-                                    for (let option of datalist.options) {
-                                        let shouldDisplay = false;
-
-                                        if (option.value.toUpperCase().indexOf(input.value.toUpperCase()) > -1) {
-                                            shouldDisplay = true;
-                                        }
-                                        else {
-                                            Object.keys(option.dataset).forEach(key => {
-                                                if (option.dataset[key].toUpperCase().indexOf(input.value.toUpperCase()) > -1) {
-                                                    shouldDisplay = true;
-                                                }
-                                            });
-                                        }
-                                        option.style.display = shouldDisplay ? 'block' : 'none';
-
-                                        option.style.backgroundColor = '';
-                                        option.style.color = '';
-
-                                        if (input.value.toUpperCase() == option.value.toUpperCase()) {
-                                            option.style.backgroundColor = 'green';
-                                            option.style.color = 'white';
-                                            option.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                                        }
-                                    }
-                                })
-                            });
-                        }
-                    } catch (error) {
-                        if (reload) result.innerHTML = "<p id='error' style='padding: 5px; font-size: 11px;'>A network error has occurred, try again!</p>";
-                        reload = false;
-                    }
-                })();
-            }
-            else {
-                reload = false;
-                result.style.textAlign = 'left';
-                result.innerHTML = sug;
-            }
-        });
-    });
-
-    var click = true;
-    var amountOfBooking;
-    var stop = false;
-    var times;
-    const clear = document.getElementById('clear');
-    clear.addEventListener('click', () => {
-        if (click === true) {
-            result.innerHTML = '';
-            results = "";
-            liveScoreRun++; // stops the live-score loop
-            if (liveScoreInterval) {
-                clearInterval(liveScoreInterval);
-            }
-        }
-        if (click === false) {
-            amountOfBooking = times + 1;
-            stop = true;
-            clear.innerHTML = 'Stopping   <i class="fa fa-spinner fa-spin"></i>';
-        }
-    });
-
-    function parseLine(words) {
-        let values = {
-            currenttime: null,
-            starttime: null,
-            home: null,
-            away: null,
-            live: false
-        };
-
-        for (let i = 0; i < words.length; i++) {
-            if (words[i] === "DD") {
-                values.currenttime = Number(words[i + 1]); // Value after "DD"
-            } else if (words[i] === "DC") {
-                values.starttime = Number(words[i + 1]); // Value after "DC"
-            } else if (words[i] === "DG") {
-                values.home = Number(words[i + 1]); // Value after "DE"
-            } else if (words[i] === "DH") {
-                values.away = Number(words[i + 1]); // Value after "DF"
-            } else if (words[i] === "DI") {
-                if (words[i + 1] !== "-1") {
-                    //alert("Live score feed is not available for this game. Please check the official website for live updates.");
-                    values.live = true;
-                }
-            }
-        }
-
-        return values;
-    }
-
-    async function checkLiveScores(key) {
-        //const url = `https://global.flashscore.ninja/50/x/feed/dc_4_${key}`;
-        const url = `https://api.webapps.com.ng/v2/sports/livefeed.php?50&x&feed&dc_4_${key}`;
-        let retries = 1;
-
-        while (retries > 0) {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 15000);
-            try {
-                const response = await fetch(url,
-                    {
-                        method: 'GET',
-                        headers: { "x-fsign": "SW9D1eZo" },
-                        signal: controller.signal
-                    });
-
-                if (response.ok) {
-                    const matches = await response.text();
-                    const lines = matches.replace(/¬/g, '÷').split('÷');
-                    return parseLine(lines);
-                }
-            }
-            catch (error) {
-                console.error(error);
-            }
-            finally {
-                clearTimeout(timeoutId);
-            }
-            retries--;
-            await new Promise((resolve) => setTimeout(resolve, 3000));
-        }
-        return "Not started";
-    }
-
-    function formatTime(timestamp) {
-        let isoString = false;
-        if (!/^\d{10}$/.test(timestamp)) {
-            isoString = true;
-            //timestamp = Math.floor( new Date( timestamp ).getTime() / 1000 );
-            let tempDate = new Date(timestamp);
-            tempDate.setDate(tempDate.getDate() + 1); // Increase the date by 1
-            timestamp = Math.floor(tempDate.getTime() / 1000);
-        }
-        const currentTimestamp = Math.floor(Date.now() / 1000);
-        const currentDateTime = new Date(currentTimestamp * 1000);
-        const nextDateTime = new Date(timestamp * 1000);
-
-        const currentDate = currentDateTime.toISOString().split('T')[0];
-        const nextDate = nextDateTime.toISOString().split('T')[0];
-
-        let date;
-        const timeOptions = { hour: '2-digit', minute: '2-digit' }; // Options for time formatting
-
-        if (currentDate === nextDate) {
-            // If the dates match, return "Today" with the formatted time
-            const formattedTime = nextDateTime.toLocaleTimeString(undefined, timeOptions);
-            date = `Today : ${formattedTime}`;
-        }
-        else {
-            // If the dates don't match, format the full date and time
-            let dayOptions = { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }; // Short date format
-            if (isoString) dayOptions = { weekday: 'short', month: 'short', day: 'numeric' }
-            const formattedDate = nextDateTime.toLocaleDateString(undefined, dayOptions);
-            const formattedTime = nextDateTime.toLocaleTimeString(undefined, timeOptions);
-            date = `${formattedDate}: ${formattedTime}`;
-        }
-        return date;
-    }
-
-    let liveScoreInterval;
-    let liveScoreRun = 0;   // each displayed list gets a new id; an older loop stops when its id is stale
-
-    // Shows one game's live score with a check, cross or spinner, coloured by whether the
-    // pick is currently winning, drawing or losing. Used by both the first display and the
-    // polling loop, so the logic lives in exactly one place.
-    function renderLiveScore(scoreElement, liveScores, text, item) {
-        const winOrDraw = /win\s+or\s+draw/i.test(item.game.statement);
-        const justDraw = /(?<!win\s+or\s+)draw/i.test(item.game.statement);
-        const homeSideWins = (liveScores.home > liveScores.away && item.log.result) || (liveScores.home < liveScores.away && !item.log.result);
-        const drawn = liveScores.home == liveScores.away;
-        const correct = winOrDraw ? (homeSideWins || drawn) : justDraw ? drawn : homeSideWins;
-        scoreElement.innerHTML = (liveScores.live)
-            ? `${text} <i class="fa fa-spinner fa-spin" style="${correct ? 'color:#1dda13;' : 'color:red;'}"></i>`
-            : (correct
-                ? `${text} <i class="fa fa-check" style="color:#1dda13;"></i>`
-                : `${text} <i class="fa fa-times" style="color:red;"></i>`);
-    }
-
-    async function generateResults(array) {
-        const odds = array.find(item => item.odds)?.odds;
-        const oddsLength = odds ? Object.keys(odds).length : 0;
-        const key = array[array.length - 1];
-        let calcOdds = 1;
-        let number = 0;
-
-        let results = '';
-        let notStart = false;
-        let hold = [];
-        const firstChecks = [];   // the first live-score request of every game
-
-        const validGames = array.filter(item => item.game && item.log && odds?.[item.game.num]); // Only process items with functional gameOdds
-        // Order the display by the user's chosen sort. The booking's game number and odds are
-        // untouched; only the order shown and the 1,2,3... numbering follow the sort.
-        const sortOrder = (document.getElementById('sortOrder') || {}).value;
-        if (sortOrder === 'time') {
-            validGames.sort((a, b) => Number(a.game.time) - Number(b.game.time));      // soonest kick-off first
-        } else if (sortOrder === 'odds') {
-            validGames.sort((a, b) => (odds[a.game.num] || Infinity) - (odds[b.game.num] || Infinity)); // lowest odds first
-        }
-        validGames.forEach((item, index) => {
-            if (item.game && item.log) {
-                const gameOdds = odds[item.game.num];
-                let display = gameOdds ? 'block' : 'none';
-                if (gameOdds) number++;
-                calcOdds *= gameOdds || 1;
-
-                results += `
-                    <div class="hover" id="${item.game.num}" style="display: ${display}; z-index: 1;">
-                    ${number}. Odd: ${gameOdds}<br>
-                    ${formatTime(item.game.time)}<br>
-                    ${item.game.league}<br>
-                    ${item.game.statement}<br>
-                    Livescores: <span id="score-${item.game.key}">Loading...</span><br>
-                    <a href="https://www.livescore.in/match/${item.game.key}/#/h2h/overall" target="_blank"><button style="z-index: 9999;" class="link">Link</button></a>                    
-                    <br><p id='success'></p>
-                </div>`;
-                firstChecks.push((async () => {
-                    let liveScores = await checkLiveScores(item.game.key);
-
-                    let text = `${liveScores.home}:${liveScores.away}`;
-                    // If the result is false and home score is greater than away score, reverse the score
-                    if (!item.log.result) {
-                        text = `${liveScores.away}:${liveScores.home}`;
-                    }
-
-                    // Get the result element (assumed it has the ID format 'score-[gameKey]')
-                    const scoreElement = document.getElementById(`score-${item.game.key}`);
-
-                    if (liveScores.currenttime < item.game.time || (liveScores.home == null && liveScores.away == null)) {
-                        scoreElement.innerText = "Not yet started";
-                        hold.push(item);
-                        notStart = true;
-                    }
-                    else {
-                        renderLiveScore(scoreElement, liveScores, text, item);
-                    }
-                    if (liveScores.live) notStart = true, hold.push(item);
-                })());
-            }
-        });
-
-        const addon = `<a href="https://www.sportybet.com?shareCode=${key}&c=ng" target="_blank">
-                        <button style="float:right; background-color: orange;" class="links">Play</button></a>`;
-        // Shown only once every game of this result has been played in full (see updateDeleteButton).
-        const deleteHtml = (typeof key === 'string' && key !== '')
-            ? `<button id="delete-saved" style="display:none; float:right; background-color: #c0392b;" class="links">Delete</button>` : '';
-        const data = `Sportybet Code: ${key}<br>
-                        Games Booked: ${oddsLength}<br>
-                        Total odds: ${calcOdds.toFixed(2)} ${addon}${deleteHtml}`;
-        results += `<p id='success' style='padding: 5px; margin-right: 0px; font-size: 10px'>${data}</p>`;
-
-        result.innerHTML = results;
-
-        const deleteButton = document.getElementById('delete-saved');
-        // Delete is offered only when no game is waiting or live (hold is empty) AND every game
-        // started at least MIN_HOURS_AFTER_KICKOFF hours ago. The second check protects against a live game being read as finished.
-        function updateDeleteButton() {
-            if (!deleteButton) return;
-            const startedBefore = Date.now() / 1000 - MIN_HOURS_AFTER_KICKOFF * 3600;
-            const allPlayed = validGames.length > 0 && hold.length === 0 && validGames.every((item) => Number(item.game.time) <= startedBefore);
-            deleteButton.style.display = allPlayed ? 'inline-block' : 'none';
-        }
-        if (deleteButton) {
-            deleteButton.onclick = async () => {
-                if (!window.confirm(`Delete this saved result (${key})?\nAll ${validGames.length} of its games have been played. This cannot be undone.`)) return;
-                deleteButton.disabled = true;
-                deleteButton.innerText = 'Deleting...';
-                let removed = false;
-                try { removed = await manageGame("delete", null, key); } catch (error) { console.error(error); }
-                if (removed) {
-                    liveScoreRun++; // stops the live-score loop of this result
-                    allData = [];   // the saved list is read again next time
-                    result.style.textAlign = 'left';
-                    result.innerHTML = "<p id='success' style='padding: 5px'>Result deleted.</p>";
-                }
-                else {
-                    deleteButton.disabled = false;
-                    deleteButton.innerText = 'Delete';
-                    window.alert('Could not delete this result, try again.');
-                }
-            };
-        }
-
-        async function updateLiveScores() {
-            notStart = false
-            const validGames = [...new Set(hold)].filter(item => item.game && item.log && odds?.[item.game.num]); // Only process items with functional gameOdds
-            const nextHold = []; // becomes the new hold only after every request below has finished
-
-            await Promise.all(validGames.map(async (item) => {
-                if (item.game && item.log) {
-                    let liveScores = await checkLiveScores(item.game.key);
-
-                    let text = `${liveScores.home}:${liveScores.away}`;
-                    if (!item.log.result) {
-                        text = `${liveScores.away}:${liveScores.home}`;
-                    }
-
-                    // Get the result element (assumed it has the ID format 'score-[gameKey]')
-                    const scoreElement = document.getElementById(`score-${item.game.key}`);
-                    if (scoreElement) {
-                        if (
-                            liveScores.currenttime < item.game.time ||
-                            liveScores.home == null &&
-                            liveScores.away == null
-                        ) {
-                            scoreElement.innerText = "Not yet started";
-                            notStart = true;
-                            nextHold.push(item)
-                        } else {
-                            renderLiveScore(scoreElement, liveScores, text, item);
-                        }
-                        if (liveScores.live) notStart = true, nextHold.push(item);
-                    }
-                }
-            }));
-
-            return nextHold;
-        }
-
-        // One polling loop per displayed list (a newer list or the Clear button makes this one stale).
-        // A round re-checks every game still in `hold`. The next round starts only when BOTH are true:
-        //   1. every request of the current round has finished, and
-        //   2. 20 seconds have passed since that round started.
-        // `hold` is replaced only at that moment, so rounds never overlap.
-        const runId = ++liveScoreRun;
-        Promise.allSettled(firstChecks).then(() => { if (runId === liveScoreRun) updateDeleteButton(); });
-        (async () => {
-            // first round: wait for the initial request of every game and for 20 seconds
-            await Promise.allSettled([...firstChecks, delay(20000)]);
-
-            while (runId === liveScoreRun && hold.length > 0 && hold.some(item => document.getElementById(`score-${item.game.key}`))) {
-                const [nextHold] = await Promise.all([updateLiveScores(), delay(20000)]);
-                if (runId !== liveScoreRun) return;
-                hold = nextHold;
-                updateDeleteButton();
-            }
-        })().catch((error) => console.error(error));
-
-        return results;
-    }
-
-    async function manageGame(action, datas = null, lastValue = null) {
-        let data = datas;
-        let filteredData;
-        if (data) {
-            const oddsObject = data.find((item) => item.odds);
-            const odds = Object.keys(oddsObject?.odds || {}).map(Number);
-            const result = data.filter((item) => item.game && odds.includes(item.game.num));
-            const lastKey = data.find((item) => typeof item === "string");
-
-            result.push({ odds: oddsObject?.odds });
-            result.push(lastKey);
-            filteredData = result;
-        }
-
-        const apiUrl = "https://github.webapps.com.ng/paste.php";
-        const pin = "3728"; // Pin for secure access
-
-        // Fetch saved data using jQuery AJAX
-        // strict is used before a save or delete: anything other than a clean answer is an error, never "empty",
-        // because writing back after a bad read would erase every saved result.
-        async function fetchData(strict = false) {
-            return new Promise((resolve, reject) => {
-                $.ajax({
-                    url: `${apiUrl}?saved`,
-                    method: "GET",
-                    dataType: "json",
-                    timeout: 8000,
-                    success: function (response) {
-                        try {
-                            if (response.Status === "200" && response.data.trim() !== "") {
-                                resolve(JSON.parse(response.data)); // return the promise with the decoded data
-                            }
-                            else if (strict && response.Status !== "200") {
-                                reject(new Error("Saved results could not be read, Status " + response.Status));
-                            }
-                            else {
-                                resolve({}); // return with an empty object for invalid/empty data
-                            }
-                        }
-                        catch (error) {
-                            reject(error);
-                        }
-                    },
-                    error: function (error) {
-                        reject(error);
-                    },
-                });
-            });
-        };
-
-
-        // Save data using jQuery AJAX
-        async function saveData(payload) {
-            return new Promise((resolve, reject) => {
-                $.ajax({
-                    url: apiUrl,
-                    method: "POST",
-                    data: {
-                        save: JSON.stringify(payload),
-                        pin: pin,
-                    },
-                    dataType: 'json',
-                    timeout: 8000,
-                    success: function (response) {
-                        resolve(response); // Resolve the promise with the decoded data
-                    },
-                    error: function (error) {
-                        reject(error);
-                    },
-                });
-            });
-        };
-
-        const now = new Date();
-
-        // Saving and deleting read the whole store, change it and write it all back. They run one at a time,
-        // and after writing the store is read again; if the change is not there (another tab wrote in between) it is redone.
-        async function changeStore(change) {
-            const previous = storeLock;
-            let release;
-            storeLock = new Promise((resolve) => { release = resolve; });
-            await previous;
-            try {
-                let lastError = null;
-                for (let attempt = 1; attempt <= STORE_ATTEMPTS; attempt++) {
-                    try {
-                        const stored = await fetchData(true);
-                        const outcome = change(stored);
-                        if (outcome.done !== undefined) return outcome.done;
-                        await saveData(stored);
-                        const check = await fetchData(true);
-                        if (outcome.verify(check)) return true;
-                        lastError = new Error("The change was not found after saving");
-                    }
-                    catch (error) {
-                        lastError = error;
-                    }
-                    console.error(`Saved results, attempt ${attempt} failed:`, lastError);
-                    if (attempt < STORE_ATTEMPTS) await delay(STORE_RETRY_DELAY_MS);
-                }
-                return false;
-            }
-            finally {
-                release();
-            }
-        }
-
-        // Perform actions
-        if (action === "save") {
-            if (!filteredData) return false;
-            const code = filteredData[filteredData.length - 1];
-            const times = filteredData
-                .filter(item => item.game && item.game.time) // Filter only objects with a 'game' and 'time'
-                .map(item => parseInt(item.game.time, 10)); // Extract the time values and convert to integers
-            if (times.length === 0) return false;
-
-            const largestTime = Math.max(...times); // Find the largest time
-            const adjustedTime = new Date((largestTime + 3600) * 1000); // Add 1 hour to adjust for Lagos time
-            const sameCode = (sub) => Array.isArray(sub) && sub[sub.length - 1] === code;
-
-            return await changeStore((stored) => {
-                if (typeof code === "string" && code !== "" && Object.values(stored).some(sameCode)) {
-                    return { done: true }; // this booking is already saved
-                }
-                // Two bookings can end with the same last kick-off. A key is never reused, or the older booking would be replaced.
-                let isoString = adjustedTime.toISOString();
-                for (let bump = 1; stored[isoString] !== undefined; bump++) {
-                    isoString = new Date(adjustedTime.getTime() + bump).toISOString();
-                }
-                stored[isoString] = filteredData;
-                return { verify: (check) => Array.isArray(check[isoString]) && check[isoString].length === filteredData.length };
-            });
-        }
-        else if (action === "get") {
-            let storedData = await fetchData();
-
-            if (storedData) {
-                const currentDate = new Date();
-
-                Object.keys(storedData).forEach((key) => {
-                    const savedDate = new Date(key);
-
-                    // Check if the saved date is more than one day older than the current date
-                    const differenceInTime = currentDate - savedDate; // Difference in milliseconds
-                    const differenceInDays = differenceInTime / (24 * 60 * 60 * 1000); // Convert to days
-
-                    if (differenceInDays > 1) {
-                        //delete storedData[key];
-                    }
-                });
-
-                return storedData; // reading never writes: a read followed by a write could erase a result saved in between
-            }
-        }
-        else if (action === "delete") {
-            const code = lastValue; // the booking code of the result to remove
-            if (typeof code !== "string" || code === "") return false;
-            const hasCode = (sub) => Array.isArray(sub) && sub[sub.length - 1] === code;
-
-            return await changeStore((stored) => {
-                const keys = Object.keys(stored).filter((key) => hasCode(stored[key]));
-                if (keys.length === 0) return { done: true }; // already gone
-                keys.forEach((key) => delete stored[key]);
-                return { verify: (check) => !Object.values(check).some(hasCode) };
-            });
-        }
-    }
-
-
-    const button = document.getElementById('button');
-    button.addEventListener('click', () => {
-        if (click === false) { return false; }
-        totalGames = 0;
-        analyse(false, 0);
-        click = false;
-        stop = false;
-        clear.innerHTML = 'Stop';
-    });
-
-    var dataKing = {};
-    var selectv2 = null;
-    var amounts = 0;
-    var amounted = 0;
-    var countTotal = 0;
-    var totalGames = 0;                   // every game listed for the chosen sport and day
-    var results = '';
-    var visited = [];
-    var label = false;
-    var save_game = [];
-    var statusNote = '';                  // retry / rebooking message shown under the progress bar
-    const MIN_CONCURRENT_SCANS = 4;       // games fetched at the same time: a random number in this range,
-    const MAX_CONCURRENT_SCANS = 10;      // re-rolled every time a scan finishes
-    const SCAN_MULTIPLIER = 3;            // scan up to this many times the games the user asked for
-    const PICK_GOAL_MULTIPLIER = 1.5;     // stop scanning once this many times the games asked for have a pick
-    var wantedGames = 0;                  // how many games the user asked to book
-    var scannedGames = 0;                 // games scanned so far in this search, across rounds
-    var scanFinished = 0;                 // the "Scanning n" counter on the status page
-    var trimmed = false;                  // true once the extra picks were cut down to wantedGames
-    var pickConfidence = {};              // game key -> probability of the pick, used to choose which picks to keep
-    var scanActive = false;               // true only while games are being scanned
-    var retryingGames = 0;                // games whose data fetch is being retried right now
-    const randomWindowSize = () => MIN_CONCURRENT_SCANS + Math.floor(Math.random() * (MAX_CONCURRENT_SCANS - MIN_CONCURRENT_SCANS + 1));
-    const REBOOK_DELAY_MS = 3000;         // wait between booking attempts
-    const MATCH_FETCH_ATTEMPTS = 5;       // tries per match before it is skipped
-    const FEED_FETCH_ATTEMPTS = 5;        // tries for the list of games before giving up
+    const selMarket = document.getElementById('mySelect6');
+    const selMethod = document.getElementById('mySelect7');
+    const selSort = document.getElementById('sortOrder');
+
+    const scanBtn = document.getElementById('button');
+    const clearBtn = document.getElementById('clear');
+    const presetQuickBtn = document.getElementById('presetQuickBtn');
+    const savedDrawerBtn = document.getElementById('savedDrawerBtn');
+    const savedBadge = document.getElementById('savedBadge');
+    const soundToggleBtn = document.getElementById('soundToggleBtn');
+    const soundIconOn = document.getElementById('soundIconOn');
+    const soundIconOff = document.getElementById('soundIconOff');
+
+    const assistantBanner = document.getElementById('assistantBanner');
+    const assistantMsg = document.getElementById('assistantMsg');
+    const eventStream = document.getElementById('eventStream');
+    const clearTickerBtn = document.getElementById('clearTickerBtn');
+
+    const searchText = document.getElementById('searchText');
+    const searchBtn = document.getElementById('search');
+    const prevBtn = document.getElementById('prev');
+    const nextBtn = document.getElementById('next');
+    const countEl = document.getElementById('count');
+
+    const statusFilters = document.getElementById('statusFilters');
+    const cntAll = document.getElementById('cntAll');
+    const cntLive = document.getElementById('cntLive');
+    const cntWin = document.getElementById('cntWin');
+    const cntLose = document.getElementById('cntLose');
+    const cntUp = document.getElementById('cntUp');
+
+    const slipSummaryBar = document.getElementById('slipSummaryBar');
+    const resultEl = document.getElementById('result');
+    const toastContainer = document.getElementById('toastContainer');
+
+
+    // --- Constants & Endpoints ---
+    const FEED_BASE = 'https://api.webapps.com.ng/v2/sports';
+    const BOOKING_URL = 'https://webappsng.vercel.app/api/sportbooking';
+    const PASTE_URL = 'https://github.webapps.com.ng/paste.php';
+    const PASTE_PIN = '3728';
+    const FEED_HEADERS = { 'x-fsign': 'SW9D1eZo' };
+
+    const MIN_CONCURRENT_SCANS = 12;
+    const MAX_CONCURRENT_SCANS = 18;
+    const MATCH_CACHE_TTL_MS = 10 * 60 * 1000;
+    const matchDataCache = new Map();
+    const SCAN_MULTIPLIER = 3;
+    const PICK_GOAL_MULTIPLIER = 1.5;
+    const REBOOK_DELAY_MS = 3000;
+    const MATCH_FETCH_ATTEMPTS = 5;
+    const FEED_FETCH_ATTEMPTS = 5;
     const FEED_RETRY_DELAY_MS = 2000;
-    const FEED_UTC_OFFSET_HOURS = 1;      // the feed's days change at midnight in this timezone (the 1 in f_<sport>_<day>_1_en_4)
-    let runDay = null;                    // the calendar day the user asked for, kept for the whole run
-    const STORE_ATTEMPTS = 5;             // tries to read/save/delete in the saved results
+    const FEED_UTC_OFFSET_HOURS = 1;
+    const STORE_ATTEMPTS = 5;
     const STORE_RETRY_DELAY_MS = 1500;
-    let storeLock = Promise.resolve();    // saving and deleting run one at a time
-    const MIN_HOURS_AFTER_KICKOFF = 3;    // a result can only be deleted once every game started at least this long ago
+    const MIN_HOURS_AFTER_KICKOFF = 3;
     const MATCH_RETRY_DELAY_MS = 2000;
-    const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-    const statusLine = () => (statusNote ? '<br>' + statusNote : '');
-    // The booking worked, only the copy in the saved list could not be stored.
-    function saveFailed() {
-        if (result.innerHTML.includes('Sportybet booking code')) {
-            result.insertAdjacentHTML('beforeend', "<p id='error' style='padding: 5px; font-size: 11px;'>This result could not be saved to your saved list, but the booking code above is valid.</p>");
-        }
-    }
-    const statusLines = () => 'TOTAL AVAILABLE GAMES : ' + (totalGames > 0 ? totalGames : '...')
-        + '<br>SCANNING ' + scanFinished + '<br>BOOKED : ' + amounts + statusLine();
-
-    // The arguments are ignored; they are kept so the existing call sites do not change.
-    function updateProgressBar() {
-        if (label === false) {
-            document.getElementById('result').innerHTML = '<div id="status" style="width: 100%; text-align: center;"><div style="width: 100%;"><div id="progress-bar"></div></div><p id="report" style="padding: 10px;">' + statusLines() + '</p></div>';
-            label = true;
-        }
-        const progressBar = document.getElementById('progress-bar');
-        const report = document.getElementById('report');
-        if (!progressBar || !report) return;
-        const scanBudget = Math.max(1, Math.min(Number(amountOfBooking), totalGames || Number(amountOfBooking)));
-        const pickGoal = Math.max(1, Math.ceil(wantedGames * PICK_GOAL_MULTIPLIER));
-        const fraction = Math.min(1, Math.max(scanFinished / scanBudget, Object.keys(dataKing).length / pickGoal));
-        setTimeout(() => {
-            progressBar.style.width = `${fraction * 100}%`;
-            report.innerHTML = statusLines();
-        }, 10);
-    }
-    var ok = 0;
-
-    // Clears the shared run state every error / stop path uses. Kept in one place so the
-    // near-identical reset blocks don't drift out of sync.
-    function resetRunState() {
-        Object.keys(dataKing).forEach((key) => delete dataKing[key]);
-        visited.splice(0, visited.length);
-        save_game.splice(0, save_game.length);
-        button.innerHTML = "Search";
-        clear.innerHTML = "Clear";
-        click = true;
-        label = false;
-        amounted = 0;
-        amounts = 0;
-        countTotal = 0;
-    }
-
-    const selectElement = document.getElementById("mySelect");
-    const selectElement2 = document.getElementById('mySelect2');
-    const selectElement3 = document.getElementById('mySelect3');
-    const selectElement4 = document.getElementById('mySelect4');
-    const selMethod = document.getElementById('mySelect7'); // absent in older HTML, then DEFAULT_METHOD is used
-    function analyse(selEle, timer) {
-        if (selEle === false) {
-            // A fresh search. The scan budget is larger than what the user asked for, because not every
-            // game makes the cut; the extra picks are trimmed after booking.
-            wantedGames = Number(selectElement2.value);
-            amountOfBooking = Math.ceil(wantedGames * SCAN_MULTIPLIER);
-            scannedGames = 0;
-            scanFinished = 0;
-            retryingGames = 0;
-            trimmed = false;
-            pickConfidence = {};
-        }
-        else {
-            amountOfBooking = selEle;
-        }
-        var gameTime = selectElement3.value;
-        var gameType = selectElement4.value;
-        // "today" and "tomorrow" change meaning at midnight, so the run remembers WHICH day was asked for.
-        // Every request for the list of games turns that day back into an offset from the date it is right now.
-        const feedDay = (seconds) => Math.floor((seconds + FEED_UTC_OFFSET_HOURS * 3600) / 86400);
-        const dayOffsets = { "today": 0, "tomorrow": 1, "next-tomorrow": 2 };
-        const knownDay = dayOffsets.hasOwnProperty(gameTime);
-        if (knownDay && (selEle === false || runDay === null)) runDay = feedDay(Date.now() / 1000) + dayOffsets[gameTime];
-        button.innerHTML = '<i class="fa fa-spinner fa-spin"></i>';
-        times = timer;
-        var book = false;
-        var bypass = false;
-        updateProgressBar(amounted, amountOfBooking);
-        var amountOfBooking2;
-
-        // Shared reset for a run that cannot continue.
-        function failRun(message) {
-            results += `<p id='error' style='padding: 5px'>${message}</p>`;
-            book = true;
-            resetRunState();
-            result.innerHTML = results;
-            results = "";
-            statusNote = '';
-        }
-
-        // Sends the booking. It is repeated every few seconds until it works or the user presses Stop.
-        function bookNow() {
-            times += 1;
-            updateProgressBar(amounted, amountOfBooking);
-            setTimeout(() => {
-                let bookingAttempts = 0;
-                let bookingSucceeded = false; // once true, a failure afterwards must not trigger a second booking
-
-                // Returns true when another attempt is scheduled; false once the user pressed Stop.
-                function scheduleRebook() {
-                    if (stop === true) return false;
-                    bookingAttempts++;
-                    statusNote = `REBOOKING... ATTEMPT ${bookingAttempts}`;
-                    updateProgressBar(amounted, amountOfBooking);
-                    setTimeout(sendBooking, REBOOK_DELAY_MS);
-                    return true;
-                }
-
-                function sendBooking() {
-                    if (stop === true && bookingAttempts > 0) {
-                        failRun('Booking stopped');
-                        return;
-                    }
-                    $.ajax
-                        ({
-                            url: "https://webappsng.vercel.app/api/sportbooking",
-                            xhrFields: { withCredentials: false },
-                            crossOrigin: true,
-                            data: JSON.stringify({ "data": dataKing, "game": gameType, "setOdd": selOdds.value }),
-                            type: "POST",
-                            contentType: "application/json",
-                            timeout: 18000,
-                            success:
-                                async function (responses) {
-                                    statusNote = '';
-                                    try {
-                                        var message = responses.message;
-                                        var innerMsg = responses.innerMsg;
-                                        if (message == "Success" || innerMsg == "Invalid" || (innerMsg == "selections can not be null or empty" && amountOfBooking2 != amountOfBooking)) {
-                                            var odds = responses.totalOdds;
-                                            var total = responses.count;
-                                            var gamesBooked = responses.gamesBooked;
-                                            var debug = responses.debug;
-                                            amounts = total;
-                                            clickCount = 0;
-
-
-                                            Object.keys(dataKing).forEach(function (key) {
-                                                if (!debug.includes(dataKing[key].key)) {
-                                                    delete dataKing[key];
-                                                }
-                                            });
-
-                                            // More games survived than the user asked for: keep the most confident ones and book again.
-                                            if (!trimmed && total > wantedGames) {
-                                                trimmed = true;
-                                                amounts = 0;
-                                                Object.keys(dataKing)
-                                                    .sort((first, second) => (pickConfidence[dataKing[second].key] || 0) - (pickConfidence[dataKing[first].key] || 0))
-                                                    .slice(wantedGames)
-                                                    .forEach((gameKey) => delete dataKing[gameKey]);
-                                                statusNote = `KEEPING THE BEST ${wantedGames} GAMES`;
-                                                bookNow();
-                                                return false;
-                                            }
-
-                                            // Fewer games survived than the user asked for: scan more and book again.
-                                            if (total < wantedGames && book === false && bypass === false && stop === false && scannedGames < totalGames) {
-                                                trimmed = false;
-                                                const additionalScans = Math.ceil((wantedGames - total) * SCAN_MULTIPLIER);
-                                                analyse(scannedGames + additionalScans, scannedGames);
-                                                return false;
-                                            }
-                                            else if (responses.count == 0 && bypass === false) {
-                                                results += "<p id='error' style='padding: 5px'>Unable to get booking code</p>";
-                                                book = true;
-                                                resetRunState();
-                                                result.innerHTML = results;
-                                                results = "";
-                                                return false;
-                                            }
-
-                                            updateProgressBar(amounted, amountOfBooking);
-                                            selectv2 = null;
-                                            var shareCode = null;
-                                            if (responses.data && responses.data.shareCode !== undefined) {
-                                                shareCode = responses.data.shareCode;
-                                            }
-
-                                            save_game.push({
-                                                odds: gamesBooked
-                                            });
-                                            save_game.push(shareCode);
-                                            bookingSucceeded = true;
-
-                                            generateResults(save_game);
-                                            manageGame("save", save_game).then((saved) => {
-                                                if (saved === false) saveFailed();
-                                            }).catch((error) => {
-                                                console.error(error);
-                                                saveFailed();
-                                            });
-
-                                            setTimeout(() => {
-                                                save_game.splice(0, save_game.length);
-                                                Object.keys(dataKing).forEach(function (key) {
-                                                    delete dataKing[key];
-                                                });
-                                                visited.splice(0, visited.length);
-                                            }, 5000);
-
-                                            results = "";
-                                            button.innerHTML = "Search";
-                                            clear.innerHTML = "Clear";
-                                            clickCount = 0;
-                                            click = true;
-                                            amounted = 0;
-                                            amounts = 0;
-                                            countTotal = 0;
-                                            label = false;
-                                        }
-                                        else {
-                                            if (scheduleRebook()) return false;
-                                            results += "<p id='error' style='padding: 5px'>Unable to get booking code</p>";
-                                            book = true;
-                                            resetRunState();
-                                            result.innerHTML = results;
-                                            results = "";
-                                        }
-                                    }
-                                    catch (error) {
-                                        console.error(error);
-                                        if (bookingSucceeded) failRun('Booking code was created but could not be displayed');
-                                        else if (!scheduleRebook()) failRun('Unable to get booking code');
-                                    }
-                                },
-                            error:
-                                function (response) {
-                                    if (scheduleRebook()) return;
-                                    results += "<p id='error' style='padding: 5px'>unable to get booking code</p>";
-                                    book = true;
-                                    resetRunState();
-                                    result.innerHTML = results;
-                                    results = "";
-                                }
-                        });
-                }
-                sendBooking();
-            }, 1);
-        }
-
-        async function ajax() {
-            var response = await getGames(gameType, knownDay ? runDay - feedDay(Date.now() / 1000) : gameTime, selEle !== false);
-            if (typeof response === 'string' && response.startsWith('NO GAMES')) {
-                // A first search: getGames has already shown the message. A later round, for example after midnight when every
-                // game of the chosen day has started: book the games the earlier rounds found instead of throwing them away.
-                if (selEle !== false && Object.keys(dataKing).length > 0) {
-                    statusNote = 'NO MORE GAMES ON THE CHOSEN DAY, BOOKING THE ONES ALREADY FOUND';
-                    book = true;
-                    times = amountOfBooking;
-                    amounted = times;
-                    bookNow();
-                }
-                return;
-            }
-            response = Object.entries(JSON.parse(response));
-            totalGames = response.length;
-
-            // Streaming scan. Several games are fetched at once and a finished fetch immediately frees a
-            // slot for the next game. Only the network fetch overlaps. Finished games are committed one at a
-            // time in feed order, so game numbers and booking order match a one-by-one scan exactly.
-            async function processElements() {
-                if (amountOfBooking > response.length) { amountOfBooking2 = amountOfBooking; amountOfBooking = response.length; }
-
-                const launched = [];      // games sent for scanning, in feed order
-                let commitIndex = 0;      // next entry of `launched` to commit
-                let nextToLaunch = 0;     // next position in `response`
-                let inFlight = 0;
-                let windowSize = randomWindowSize();
-                let finished = false;
-                const pickGoal = Math.ceil(wantedGames * PICK_GOAL_MULTIPLIER);
-
-                function hasMoreToLaunch() {
-                    while (nextToLaunch < response.length && visited.includes(response[nextToLaunch][0])) nextToLaunch++;
-                    return nextToLaunch < response.length;
-                }
-
-                function finish(note = '') {
-                    if (finished) return;
-                    finished = true;
-                    scanActive = false;
-                    if (launched.length === commitIndex && !hasMoreToLaunch()) book = true; // every game has been scanned, so no further rounds
-                    statusNote = note || (book && Object.keys(dataKing).length < wantedGames ? 'NO MORE GAMES TO SCAN, BOOKING THE ONES FOUND' : '');
-                    bookNow();
-                }
-
-                function launchNext() {
-                    const [key, value] = response[nextToLaunch++];
-                    const entry = { key, time: Object.keys(value)[0], league: Object.values(value)[0], done: false, niceJson: null };
-                    launched.push(entry);
-                    inFlight++;
-                    scanGame(entry);
-                }
-
-                async function scanGame(entry) {
-                    try {
-                        // A game that has already kicked off can no longer be booked, so it is not fetched.
-                        if (Number(entry.time) > Date.now() / 1000) entry.niceJson = await fetchGameWithRetry(entry.key);
-                    }
-                    catch (error) {
-                        console.error(`Skipped game ${entry.key}:`, error);
-                    }
-                    entry.done = true;
-                    inFlight--;
-                    if (finished) return; // a late result from a scan that has already ended
-                    scanFinished++;
-                    windowSize = randomWindowSize();
-                    advance();
-                }
-
-                // Turns one finished scan into a pick. Runs one game at a time, never concurrently.
-                function commitGame(entry) {
-                    const { key, time, league, niceJson } = entry;
-                    if (niceJson === null) return;                          // the fetch failed, or the game had started
-                    if (Number(time) <= Date.now() / 1000) return;        // kicked off while the scan was running
-
-                    const calculatedJson = predict(niceJson, gameType, selMethod ? selMethod.value : DEFAULT_METHOD, Number(time));
-                    const predictedOutcome = outcomes(calculatedJson, niceJson);
-                    amounted++;
-                    if (predictedOutcome.result === null) return;
-
-                    const homeT = niceJson["names"]["team1name"];
-                    const awayT = niceJson["names"]["team2name"];
-                    let outcome = null;
-                    let statement = null;
-                    switch (gameType) {
-                        case "football":
-                        case "icehockey":
-                        case "handball":
-                            if (selType.value === "draw") {
-                                outcome = "Draw";
-                                statement = `${homeT} to draw ${awayT}`;
-                                break;
-                            }
-                            else if (selType.value === "winner") {
-                                if (predictedOutcome.market === "double") {
-                                    outcome = predictedOutcome.result ? "Home or Draw" : "Draw or Away";
-                                    statement = outcome === "Home or Draw" ? `${homeT} to win or draw ${awayT}` : `${awayT} to win or draw ${homeT}`;
-                                }
-                                else {
-                                    outcome = predictedOutcome.result ? "Home" : "Away";
-                                    statement = outcome === "Home" ? `${homeT} to win ${awayT}` : `${awayT} to win ${homeT}`;
-                                }
-                                break;
-                            }
-                            else if (selType.value === "double_chance") {
-                                outcome = predictedOutcome.result ? "Home or Draw" : "Draw or Away";
-                                statement = outcome === "Home or Draw" ? `${homeT} to win or draw ${awayT}` : `${awayT} to win or draw ${homeT}`;
-                            }
-                            break;
-                        case "basketball":
-                        case "tennis":
-                        case "baseball":
-                        case "boxing":
-                        case "americanfootball":
-                        case "tabletennis":
-                        case "cricket":
-                        case "darts":
-                        case "volleyball":
-                        case "badminton":
-                        case "mma":
-                            outcome = predictedOutcome.result ? "Home" : "Away";
-                            statement = outcome === "Home" ? `${homeT} to win ${awayT}` : `${awayT} to win ${homeT}`;
-                            break;
-                        default:
-                            break;
-                    }
-                    const formattedTime = new Date(time * 1000).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-
-                    dataKing["NO" + times] = {
-                        "key": key,
-                        "home": homeT,
-                        "away": awayT,
-                        "time": formattedTime,
-                        "outcome": outcome,
-                        "gameNo": (times + 1)
-                    };
-                    pickConfidence[key] = pickProbability(calculatedJson.probabilities, predictedOutcome);
-
-                    save_game.push({
-                        game: { num: times + 1, key, time, league, statement },
-                        log: predictedOutcome
-                    });
-                }
-
-                // Commits finished games in order, decides whether to stop, and starts new scans.
-                function advance() {
-                    if (finished) return;
-                    try {
-                        while (commitIndex < launched.length && launched[commitIndex].done) {
-                            const entry = launched[commitIndex++];
-                            try {
-                                commitGame(entry);
-                            }
-                            catch (error) {
-                                console.error(`Skipped game ${entry.key}:`, error); // one bad game must not stop the scan
-                            }
-                            visited.push(entry.key);
-                            countTotal += 1;
-                            times += 1;
-                            scannedGames += 1;
-                            if (Object.keys(dataKing).length >= pickGoal) { finish(); return; }
-                        }
-
-                        if (times >= amountOfBooking) { finish(); return; }
-                        if (stop === true) {
-                            if (launched.length === commitIndex) finish();
-                            return;
-                        }
-
-                        // Never launch more games than the scan budget still allows.
-                        while (inFlight < windowSize && times + (launched.length - commitIndex) < amountOfBooking && hasMoreToLaunch()) {
-                            launchNext();
-                        }
-                        updateProgressBar();
-
-                        if (launched.length === commitIndex && !hasMoreToLaunch()) finish();
-                    }
-                    catch (error) {
-                        console.error(error);
-                        finished = true;
-                        scanActive = false;
-                        failRun('The scan stopped unexpectedly, try again');
-                    }
-                }
-
-                scanActive = true;
-                advance();
-            }
-            processElements().catch((error) => {
-                console.error(error);
-                failRun('The scan stopped unexpectedly, try again');
-            });
-        }
-        ajax().catch((error) => console.error(error)); // getGames already reset the UI
-    }
-
-    function getGames(game, date, keepRun) {
-        return new Promise((resolve, reject) => {
-            const dateMapping = {
-                "today": 0,
-                "tomorrow": 1,
-                "next-tomorrow": 2
-            };
-
-            const gameMapping = {
-                "football": 1,
-                "tennis": 2,
-                "basketball": 3,
-                "icehockey": 4,
-                "americanfootball": 5,
-                "baseball": 6,
-                "handball": 7,
-                "volleyball": 12,
-                "darts": 14,
-                "boxing": 16,
-                "badminton": 21,
-                "tabletennis": 25,
-                "mma": 28
-            };
-
-            if ((typeof date === "number" || dateMapping.hasOwnProperty(date)) && gameMapping.hasOwnProperty(game)) {
-                const dateIndex = typeof date === "number" ? date : dateMapping[date]; // a number is a day offset from today
-                const gameIndex = gameMapping[game];
-                //https://global.flashscore.ninja/50/x/feed/f_1_0_1_en_4
-                const url = `https://api.webapps.com.ng/v2/sports/livescore.php?50&x&feed&f_${gameIndex}_${dateIndex}_${FEED_UTC_OFFSET_HOURS}_en_4`;
-                //const url = `https://d.livescore.in/x/feed/f_${gameIndex}_${dateIndex}_1_en_4`;
-
-                fetchFeedText(url, 'GAME LIST')
-                    .then(matches => {
-                        const lines = matches.replace(/÷/g, "<br>").split("<br>");
-                        const leagues = {};
-                        const currentTimestamp = Math.floor(Date.now() / 1000);
-                        const currentTime = currentTimestamp;
-                        let codes1;
-                        let league;
-                        let codes2;
-
-                        lines.forEach((line) => {
-                            const codes1Match = line.match(/(\w+)¬AD(?!\w)/);
-                            if (codes1Match) {
-                                codes1 = codes1Match[1];
-                            } else if (line.match(/^(.*?¬ZEE.*)$/)) {
-                                league = line.replace(/¬ZEE/g, '');
-                            } else {
-                                const timeMatch = line.match(/(\w+)¬ADE(?!\w)/);
-                                if (timeMatch) {
-                                    codes2 = timeMatch[1];
-                                    if (currentTime < codes2) {
-
-                                        const currentDateTime = new Date(currentTimestamp * 1000);
-                                        const nextDateTime = new Date(codes2 * 1000);
-                                        const currentDate = currentDateTime.toISOString().split('T')[0];
-                                        const nextDate = nextDateTime.toISOString().split('T')[0];
-
-                                        let date;
-                                        const options = { hour: '2-digit', minute: '2-digit' };
-
-                                        if (currentDate !== nextDate) {
-                                            date = nextDateTime.toDateString() + " : " + nextDateTime.toLocaleTimeString(undefined, options);
-                                        } else {
-                                            date = "Today : " + nextDateTime.toLocaleTimeString(undefined, options);
-                                        }
-
-                                        if (!leagues[codes1]) {
-                                            leagues[codes1] = {};
-                                        }
-                                        leagues[codes1][codes2] = league;
-                                    }
-                                }
-                            }
-                        });
-
-                        const filteredLeagues = {};
-                        for (const key in leagues) {
-                            if (Object.keys(leagues[key]).length > 0) {
-                                filteredLeagues[key] = leagues[key];
-                            }
-                        }
-
-                        const shuffledLeagues = {};
-                        const keys = Object.keys(filteredLeagues).sort(() => Math.random() - 0.5);
-                        keys.forEach(key => {
-                            shuffledLeagues[key] = filteredLeagues[key];
-                        });
-
-                        const json = JSON.stringify(shuffledLeagues);
-
-                        if (json !== '{}') {
-                            resolve(json);
-                        } else {
-                            if (keepRun) {
-                                // a later round of a run that already has games: the caller books those, nothing is reset
-                                resolve("NO GAMES AVAILABLE FOR SPECIFIED DATE");
-                                return;
-                            }
-                            results += "<p id='error' style='padding: 5px'>NO GAMES AVAILABLE FOR SPECIFIED DATE</p>";
-                            book = true;
-                            resetRunState();
-                            result.innerHTML = results;
-                            results = "";
-                            resolve("NO GAMES AVAILABLE FOR SPECIFIED DATE");
-                        }
-                    })
-                    .catch(error => {
-
-                        console.error(error.message);
-                        results += "<p id='error' style='padding: 5px'>" + error.message + "</p>";
-                        book = true;
-                        resetRunState();
-                        result.innerHTML = results;
-                        results = "";
-                        reject(error.message);
-
-                    });
-            } else {
-                throw new Error("Invalid game or date.");
-            }
-        });
-    }
-
-    // Fetches a feed as text. A failed try is repeated up to FEED_FETCH_ATTEMPTS times before giving up (or until Stop).
-    async function fetchFeedText(url, label) {
-        let lastError = null;
-        for (let attempt = 1; attempt <= FEED_FETCH_ATTEMPTS; attempt++) {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 15000);
-            try {
-                const response = await fetch(url, { method: 'GET', headers: { "x-fsign": "SW9D1eZo" }, signal: controller.signal });
-                if (!response.ok) {
-                    throw new Error(`HTTP error! Status: ${response.status}`);
-                }
-                const text = await response.text();
-                statusNote = '';
-                return text;
-            }
-            catch (error) {
-                lastError = error;
-                console.error(`${label}, attempt ${attempt} failed:`, error);
-                if (stop === true || attempt === FEED_FETCH_ATTEMPTS) break;
-                statusNote = `RETRYING ${label}... ATTEMPT ${attempt + 1} OF ${FEED_FETCH_ATTEMPTS}`;
-                updateProgressBar(amounted, amountOfBooking);
-                await delay(FEED_RETRY_DELAY_MS);
-            }
-            finally {
-                clearTimeout(timeoutId);
-            }
-        }
-        statusNote = '';
-        throw lastError;
-    }
-
-    // A failed match fetch is retried a few times, then the match is skipped so the scan keeps going.
-    function refreshRetryNote() {
-        if (scanActive) statusNote = retryingGames > 0 ? `RETRYING ${retryingGames} GAME${retryingGames === 1 ? '' : 'S'}...` : '';
-    }
-
-    async function fetchGameWithRetry(key) {
-        let counted = false;
-        const leave = () => {
-            if (counted) retryingGames--;
-            counted = false;
-            refreshRetryNote();
-        };
-        for (let attempt = 1; attempt <= MATCH_FETCH_ATTEMPTS; attempt++) {
-            try {
-                const gameData = await sortGame(key);
-                leave();
-                return gameData;
-            }
-            catch (error) {
-                console.error(`Game ${key}, attempt ${attempt} failed:`, error);
-                if (stop === true || scanActive === false || attempt === MATCH_FETCH_ATTEMPTS) break;
-                if (!counted) { counted = true; retryingGames++; }
-                refreshRetryNote();
-                updateProgressBar();
-                await delay(MATCH_RETRY_DELAY_MS);
-            }
-        }
-        leave();
-        return null;
-    }
-
-    // Competition data for one match. It can only improve predictions, so every failure just returns null.
-    async function fetchMatchMeta(key) {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), MATCHDATA_TIMEOUT_MS);
-        try {
-            const response = await fetch(`${MATCHDATA_URL}?id=${encodeURIComponent(key)}`, { signal: controller.signal });
-            if (!response.ok) return null;
-            const data = await response.json();
-            return data && data.ok ? data : null;
-        } catch (error) {
-            return null;
-        } finally {
-            clearTimeout(timeoutId);
-        }
-    }
-
-    async function sortGame(key) {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 15000);
-        //const url = `https://d.livescore.in/x/feed/df_hh_4_${key}`;
-        const url = `https://api.webapps.com.ng/v2/sports/loadteam.php?50&x&feed&df_hh_4_${key}`;
-        const metaPromise = fetchMatchMeta(key); // runs in parallel; never rejects, resolves to null on any failure
-
-        try {
-            const response = await fetch(url, {
-                method: 'GET',
-                headers: { "x-fsign": "SW9D1eZo" },
-                signal: controller.signal,
-            });
-
-            if (!response.ok) {
-                const responseText = await response.text();
-                throw new Error(`HTTP error! Status: ${response.status}, Response: ${responseText}`);
-            }
-
-            const matches = await response.text();
-
-            const getNames = () => {
-                const lines = matches.replace(/¬/g, '÷').split('÷');
-
-                const wordCount = [];
-                let counts = 0;
-
-                lines.forEach((line) => {
-                    if (line.includes('Last matches:') && counts < 3) {
-                        counts += 1;
-                        wordCount.push(line.replace('Last matches: ', ''));
-                    }
-                });
-
-                return {
-                    team1name: wordCount[0] || null,
-                    team2name: wordCount[1] || null,
-                };
-            };
-
-
-            const getTeams = () => {
-                const lines = matches.replace(/¬/g, '÷').split('÷');
-                const hometeams = [];
-                const awayteams = [];
-                const homescores = [];
-                const awayscores = [];
-                const gameDate = [];
-                const dateLimit = new Date('2023-01-01').getTime() / 1000;
-                let count = 0;
-
-                for (let i = 0; i < lines.length; i++) {
-                    const line = lines[i];
-
-                    if (line.includes('Last matches')) {
-                        count += 1;
-                    } else if (line.match(/(\d+):(\d+)/) && count <= 2) {
-
-                        const [_, homeScore, awayScore] = line.match(/(\d+):(\d+)/);
-                        const awayTeam = lines[i - 4] || '';
-                        const homeTeam = lines[i - 12] || '';
-                        const dTime = lines[i - 34] || '';
-                        const dTime2 = lines[i + 16] || '';
-
-                        const time100 = dTime.length === 10 ? dTime : (dTime2.length === 10 ? dTime2 : null);
-
-
-                        if (time100 > dateLimit && !/\b\w*\.png\w*\b/.test(homeTeam) && !/\b\w*\.png\w*\b/.test(awayTeam)) {
-                            hometeams.push(homeTeam);
-                            awayteams.push(awayTeam);
-                            homescores.push(homeScore);
-                            awayscores.push(awayScore);
-                            gameDate.push(time100);
-
-                            // console.log(homeTeam, awayTeam, homeScore, awayScore, time100);
-
-                        }
-                    }
-                }
-
-                return {
-                    hometeams,
-                    awayteams,
-                    homescores,
-                    awayscores,
-                    gameDate,
-                };
-            };
-
-            const meta = await metaPromise;
-            return {
-                names: getNames(),
-                ...getTeams(),
-                meta,
-            };
-
-        } catch (error) {
-            console.error(`Error fetching or processing data: ${error.message}`);
-            throw error;
-        }
-        finally {
-            clearTimeout(timeoutId);
-        }
-    }
-
-
-    // -----------------------------------------------------------------------
-    // Prediction model v2 (deterministic, no randomness)
-    //
-    // Every signal is expressed as an expected goal margin (home minus away)
-    // at a neutral venue. Signals are blended, home advantage is added back,
-    // and the margin is converted into win / draw / loss probabilities.
-    // A pick is made only when its probability clears the strictness threshold.
-    // -----------------------------------------------------------------------
-    const MODEL_VERSION = 2;
-    const MAX_MATCHES_PER_TEAM = 20;      // older results say little about current form
-    const RECENCY_TIER_SIZE = 5;          // matches per weight tier
-    const RECENCY_TIER_WEIGHTS = [1.0, 0.7, 0.4, 0.15]; // latest 5, next 5, next 5, last 5
-    // Second weight, by how long ago a match was played (calendar months back from today).
-    // It multiplies the tier weight above, for team form, goals, tempo, common opponents and head-to-head.
+    const MATCHDATA_TIMEOUT_MS = 8000;
+    const LIVE_POLL_INTERVAL_MS = 20000;
+
+    // --- Prediction Model v3 Constants ---
+    const MODEL_VERSION = 3;
+    const MAX_MATCHES_PER_TEAM = 20;
+    const RECENCY_TIER_SIZE = 5;
+    const RECENCY_TIER_WEIGHTS = [1.0, 0.72, 0.44, 0.18];
     const AGE_LIMITS_MONTHS = [3, 6, 12];
-    const AGE_WEIGHTS = [1.0, 0.75, 0.5, 0.25];  // up to 3 months, 3 to 6 months, 6 to 12 months, 1 year or older
-    const FORM_PRIOR_MATCHES = 3;         // pulls thin samples towards an average team
-    const MIN_MATCHES_REQUIRED = 6;       // below this per team, no pick is made
-    const MIN_VENUE_MATCHES_FOR_HFA = 3;  // home and away games needed to estimate home advantage
-    const HFA_PRIOR_MATCHES = 20;         // shrinks the home advantage estimate towards zero
-    const COMMON_OPPONENT_MAX_WEIGHT = 0.6;
+    const AGE_WEIGHTS = [1.0, 0.75, 0.5, 0.25];
+    const FORM_PRIOR_MATCHES = 3;
+    const MIN_MATCHES_REQUIRED = 6;
+    const MIN_VENUE_MATCHES_FOR_HFA = 3;
+    const HFA_PRIOR_MATCHES = 20;
+    const COMMON_OPPONENT_MAX_WEIGHT = 0.65;
     const COMMON_OPPONENT_PRIOR = 6;
-    const HEAD2HEAD_MAX_WEIGHT = 1.0;     // a single recent meeting already carries a third of the form weight
+    const HEAD2HEAD_MAX_WEIGHT = 1.0;
     const HEAD2HEAD_PRIOR = 2;
-    // Largest goal margin a single match may count for. A 12-0 against a minnow says little more than a 3-0.
-    // Only for low-scoring sports; in basketball or handball a 3-goal margin is normal, so no cap there.
     const MARGIN_CAP_BY_SPORT = { football: 3, icehockey: 3 };
-    // Teams that share no opponents (different leagues or competitions) cannot be compared through form alone,
-    // so their expected margin is pulled towards zero. Full trust needs this many shared opponents.
     const SHARED_OPPONENTS_FOR_FULL_TRUST = 4;
     const MIN_LINK_TRUST = 0.5;
-    // Competition-aware data from matchdata.php (optional; the model works without it).
-    const MATCHDATA_URL = 'https://api.webapps.com.ng/v2/sports/matchdata.php';
-    const MATCHDATA_TIMEOUT_MS = 8000;
-    // Football only: goals a tier-2 team's margin is worth less than a tier-1 team's, per tier below the top flight.
     const LEVEL_MARGIN_PER_TIER = 0.4;
-    // Two teams whose latest league matches are in the same competition count as at least this many shared opponents.
     const SAME_LEAGUE_LINK_COUNT = 3;
-    // Team-specific venue form: the home team's home results and the away team's away results.
-    const VENUE_PRIOR_MATCHES = 4;        // pseudo-matches pulling venue form towards the team's overall strength
-    const VENUE_FORM_WEIGHT = 0.4;        // share of the expected margin that comes from venue form
-    const MIN_MATCH_DATE_SECONDS = new Date('2023-01-01').getTime() / 1000; // same cut-off as getTeams
-    // Rest days: a small penalty for a team that played less than REST_DAYS_FULL days before kick-off. No bonus for long rest.
-    const REST_DAYS_FULL = 4;             // this much rest or more: no penalty
-    const REST_DAYS_MAX_PENALTY = 2;      // this little rest or less: the full penalty
-    // Share of the expected total goals lost at full penalty (about 0.14 goals in football).
-    // Low-scoring sports use 0.05; basketball and other high-scoring sports use far less, as 5% of a 220-point total is huge.
+    const VENUE_PRIOR_MATCHES = 4;
+    const VENUE_FORM_WEIGHT = 0.4;
+    const ATTACK_DEFENSE_WEIGHT = 0.35;
+    const STREAK_WEIGHT = 0.12;
+    const DIXON_COLES_RHO_BY_SPORT = { football: -0.08, icehockey: -0.05 };
+    const MIN_MATCH_DATE_SECONDS = new Date('2023-01-01').getTime() / 1000;
+    const REST_DAYS_FULL = 4;
+    const REST_DAYS_MAX_PENALTY = 2;
     const REST_MAX_PENALTY_SHARE_BY_SPORT = { football: 0.05, icehockey: 0.05, handball: 0.05 };
     const REST_MAX_PENALTY_SHARE_DEFAULT = 0.01;
-    // Conflict veto: when the like-for-like signals (shared opponents, head-to-head) point to the other side from the pick,
-    // the pick needs a higher probability. The strictness thresholds are untouched; the boost is added on top.
-    const CONFLICT_MIN_COMMON_COUNT = 1.5;  // effective shared opponents needed for that signal to count
-    const CONFLICT_MIN_H2H_COUNT = 0.6;     // effective head-to-head meetings needed for that signal to count
-    const CONFLICT_MARGIN_SHARE = 0.15;     // a signal counts only above this share of the expected total goals (about 0.4 in football)
+    const CONFLICT_MIN_COMMON_COUNT = 1.5;
+    const CONFLICT_MIN_H2H_COUNT = 0.6;
+    const CONFLICT_MARGIN_SHARE = 0.15;
     const CONFLICT_BOOST_PER_SIGNAL = 0.06;
     const CONFLICT_BOOST_MAX = 0.12;
-    // Per-team draw rates (sports that can end level). Poisson models tend to underestimate draws.
-    const DRAW_PRIOR_MATCHES = 6;         // pseudo-matches pulling a team's draw rate towards the pooled rate
-    const DRAW_POISSON_SHARE = 0.5;       // final draw = this share of the Poisson draw + the rest from the teams' draw rates
+    const DRAW_PRIOR_MATCHES = 6;
+    const DRAW_POISSON_SHARE = 0.5;
     const DRAW_MIN = 0.05;
     const DRAW_MAX = 0.5;
-    const MIN_EXPECTED_GOALS_SHARE = 0.1; // keeps an expected-goals value from reaching zero
+    const MIN_EXPECTED_GOALS_SHARE = 0.1;
     const MIN_MARGIN_SPREAD = 0.5;
-    const DEFAULT_METHOD = 'mix';         // 'goals', 'form' or 'mix' (mySelect7 in the HTML)
-    const FORM_BLEND_WEIGHT = 0.3;        // share of the margin that comes from win/draw/loss form in 'mix'
-    const DOWNGRADE_WINNER_TO_DOUBLE_CHANCE = true; // winner market only, sports that have draws
+    const DEFAULT_METHOD = 'mix';
+    const FORM_BLEND_WEIGHT = 0.28;
+    const DOWNGRADE_WINNER_TO_DOUBLE_CHANCE = true;
     const NO_PICK = { result: null, market: 'none' };
     const POISSON_SPORTS = ['football', 'icehockey', 'handball'];
     const POISSON_TAIL_SIGMAS = 6;
-    // Starting values, not yet tuned against real results. Keyed by strictness select (1 lax, 2 moderate, 3 strict).
     const PICK_THRESHOLDS = {
         winner: { 1: 0.50, 2: 0.56, 3: 0.64 },
         double_chance: { 1: 0.70, 2: 0.75, 3: 0.82 },
         draw: { 1: 0.27, 2: 0.30, 3: 0.32 }
     };
 
+
+    // --- Reactive State & Audio/Event Helpers ---
+    const state = {
+        slip: null,
+        filter: 'all',
+        searchQuery: '',
+        liveScores: {},
+        soundEnabled: true,
+        isScanning: false,
+        savedSlips: {},
+        savedListOpen: false
+    };
+
+    let audioCtx = null;
+    function playChime(type) {
+        if (!state.soundEnabled) return;
+        try {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            if (!audioCtx) audioCtx = new Ctx();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const now = audioCtx.currentTime;
+            const notes = type === 'goal' ? [587.33, 880] : type === 'win' ? [523.25, 659.25, 783.99] : type === 'bad' ? [329.63, 261.63] : [440, 554.37];
+            notes.forEach((freq, idx) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+                gain.gain.setValueAtTime(0.06, now + idx * 0.09);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.09 + 0.25);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now + idx * 0.09);
+                osc.stop(now + idx * 0.09 + 0.26);
+            });
+        } catch (_) {}
+    }
+
+    function setAnalyst(text, tone = 'info') {
+        if (assistantMsg) assistantMsg.textContent = text;
+        if (assistantBanner) {
+            assistantBanner.classList.remove('speaking', 'alert-warn', 'alert-danger');
+            if (tone === 'speaking') assistantBanner.classList.add('speaking');
+            else if (tone === 'warn') assistantBanner.classList.add('alert-warn');
+            else if (tone === 'danger') assistantBanner.classList.add('alert-danger');
+        }
+    }
+
+    function setLivePill() {}
+
+    function logEvent(text, level = 'info') {
+        if (!eventStream) return;
+        const placeholder = eventStream.querySelector('.event-item.muted');
+        if (placeholder) placeholder.remove();
+        const row = document.createElement('div');
+        row.className = 'event-item' + (level !== 'info' ? ' ' + level : '');
+        const msgSpan = document.createElement('span');
+        msgSpan.textContent = text;
+        const timeSpan = document.createElement('span');
+        timeSpan.className = 'event-time';
+        timeSpan.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        row.appendChild(msgSpan);
+        row.appendChild(timeSpan);
+        eventStream.prepend(row);
+        while (eventStream.children.length > 60) eventStream.removeChild(eventStream.lastChild);
+    }
+
+    function showToast(title, body, level = 'info') {
+        if (!toastContainer) return;
+        const card = document.createElement('div');
+        card.className = 'toast-card' + (level === 'goal' ? ' goal' : '');
+        const tEl = document.createElement('div');
+        tEl.className = 'toast-title';
+        tEl.textContent = title;
+        const bEl = document.createElement('div');
+        bEl.textContent = body;
+        card.appendChild(tEl);
+        card.appendChild(bEl);
+        toastContainer.appendChild(card);
+        setTimeout(() => { card.style.opacity = '0'; setTimeout(() => card.remove(), 250); }, 4200);
+    }
+
+
+    // --- Populate Controls & Bind Topbar/Filter Events ---
+    for (let tenths = 11; tenths <= 41; tenths++) {
+        const odd = (tenths / 10).toFixed(1);
+        const option = document.createElement('option');
+        option.value = odd;
+        option.text = 'Less than ' + odd + ' Odds';
+        selOdds.appendChild(option);
+    }
+
+    function updateMarketOptions(selectElement) {
+        selMarket.innerHTML = '';
+        if (selectElement.value === 'football' || selectElement.value === 'icehockey' || selectElement.value === 'handball') {
+            [
+                ['winner', 'Winner'],
+                ['double_chance', 'Double Chance'],
+                ['draw', 'Draws']
+            ].forEach(([val, label]) => {
+                const opt = document.createElement('option');
+                opt.value = val;
+                opt.text = label;
+                selMarket.appendChild(opt);
+            });
+        } else {
+            const opt = document.createElement('option');
+            opt.value = 'winner';
+            opt.text = 'Winner';
+            selMarket.appendChild(opt);
+        }
+    }
+    selSport.addEventListener('change', function () { updateMarketOptions(this); });
+    updateMarketOptions(selSport);
+
+    if (soundToggleBtn) {
+        soundToggleBtn.addEventListener('click', () => {
+            state.soundEnabled = !state.soundEnabled;
+            soundToggleBtn.setAttribute('aria-pressed', String(state.soundEnabled));
+            if (soundIconOn) soundIconOn.style.display = state.soundEnabled ? '' : 'none';
+            if (soundIconOff) soundIconOff.style.display = state.soundEnabled ? 'none' : '';
+            if (state.soundEnabled) playChime('info');
+        });
+    }
+
+    if (presetQuickBtn) {
+        presetQuickBtn.addEventListener('click', () => {
+            flashBtnSpinner(presetQuickBtn);
+            selSport.value = 'football';
+            updateMarketOptions(selSport);
+            selMarket.value = 'winner';
+            selStrictness.value = '3';
+            selSlipSize.value = '5';
+            selOdds.value = '2.2';
+            selMethod.value = 'mix';
+            selSort.value = 'confidence';
+            setAnalyst('Applied Safe Preset: Football, Strict (64%+), 5 games, <2.2 odds, sorted by Edge %.', 'speaking');
+            logEvent('Applied Safe Preset configuration', 'info');
+        });
+    }
+
+    if (clearTickerBtn) {
+        clearTickerBtn.addEventListener('click', () => {
+            flashBtnSpinner(clearTickerBtn);
+            if (eventStream) eventStream.innerHTML = '<span class="event-item muted">Event log cleared. Waiting for live events...</span>';
+        });
+    }
+
+    if (statusFilters) {
+        statusFilters.addEventListener('click', (e) => {
+            const btn = e.target.closest('.pill-filter');
+            if (!btn) return;
+            state.filter = btn.dataset.filter || 'all';
+            statusFilters.querySelectorAll('.pill-filter').forEach((b) => b.classList.toggle('active', b === btn));
+            applyCardFilters();
+        });
+    }
+
+    selSort.addEventListener('change', () => {
+        if (state.slip && Array.isArray(state.slip.rawArray)) {
+            renderActiveSlip(state.slip.rawArray, false);
+        }
+    });
+
+
+    // --- Prediction Engine v3 (Dixon-Coles Poisson + Attack/Defense + Form + Streak) ---
     function mean(values) {
-        return values.length === 0 ? 0 : values.reduce((sum, value) => sum + value, 0) / values.length;
+        return values.length === 0 ? 0 : values.reduce((s, v) => s + v, 0) / values.length;
+    }
+
+    function standardDeviation(values) {
+        if (values.length === 0) return 0;
+        const avg = mean(values);
+        return Math.sqrt(mean(values.map((v) => (v - avg) ** 2)));
     }
 
     function recencyWeight(index) {
@@ -1534,7 +310,6 @@ function myFunction() {
         return RECENCY_TIER_WEIGHTS[Math.min(tier, RECENCY_TIER_WEIGHTS.length - 1)];
     }
 
-    // Weight for a match by its age. `dateSeconds` is the unix time of the match.
     function ageWeight(dateSeconds) {
         const monthsAgo = (months) => {
             const day = new Date(Date.now());
@@ -1542,14 +317,13 @@ function myFunction() {
             day.setDate(1);
             day.setMonth(day.getMonth() - months);
             const lastDay = new Date(day.getFullYear(), day.getMonth() + 1, 0).getDate();
-            day.setDate(Math.min(dayOfMonth, lastDay)); // 31 May minus 3 months is 28/29 Feb, not 3 Mar
+            day.setDate(Math.min(dayOfMonth, lastDay));
             return day.getTime() / 1000;
         };
-        const tier = AGE_LIMITS_MONTHS.findIndex((months) => dateSeconds >= monthsAgo(months));
+        const tier = AGE_LIMITS_MONTHS.findIndex((m) => dateSeconds >= monthsAgo(m));
         return AGE_WEIGHTS[tier === -1 ? AGE_WEIGHTS.length - 1 : tier];
     }
 
-    // Final weight of one match: its position tier times its age.
     function matchWeight(match, index) {
         return recencyWeight(index) * ageWeight(match.date) * (match.competitionWeight ?? 1);
     }
@@ -1565,7 +339,6 @@ function myFunction() {
     }
 
     function normalCdf(z) {
-        // Abramowitz-Stegun 26.2.17
         const t = 1 / (1 + 0.2316419 * Math.abs(z));
         const density = 0.3989423 * Math.exp(-z * z / 2);
         const tail = density * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
@@ -1580,16 +353,12 @@ function myFunction() {
         return pmf;
     }
 
-    // Rebuilds each team's results as plain objects seen from that team's side.
-    // Uses only the arrays produced by getTeams, which is left untouched.
-    // Shrinks a lopsided score so the margin is at most `cap`, keeping the winner and the loser's goals sensible.
     function capMargin(goalsFor, goalsAgainst, cap) {
         if (goalsFor - goalsAgainst > cap) return { goalsFor: goalsAgainst + cap, goalsAgainst };
         if (goalsAgainst - goalsFor > cap) return { goalsFor, goalsAgainst: goalsFor + cap };
         return { goalsFor, goalsAgainst };
     }
 
-    // Lookup of competition info by date|home|away, built from the matchdata.php lists.
     function buildMetaLookup(meta) {
         const lookup = new Map();
         if (!meta || !meta.overall) return lookup;
@@ -1624,7 +393,6 @@ function myFunction() {
                 competitionWeight: info && Number.isFinite(info.weight) ? info.weight : 1,
                 code: info ? info.code : null,
                 type: info ? info.type : null,
-                // Division adjustment, football only. Missing info means tier 1, so no change.
                 levelPenalty: sport === 'football' && info && info.tier ? LEVEL_MARGIN_PER_TIER * (info.tier - 1) : 0
             };
             const fromHome = { goalsFor: cappedHome.goalsFor, goalsAgainst: cappedHome.goalsAgainst, venue: 'home', date, ...comp };
@@ -1636,11 +404,9 @@ function myFunction() {
                 const dedupeKey = `${date}|${homeTeam}|${homeScore}|${awayScore}`;
                 if (seenHeadToHead.has(dedupeKey)) continue;
                 seenHeadToHead.add(dedupeKey);
-                // Both sides played this match in the same competition, so there is no division gap to correct.
                 fromHome.levelPenalty = 0;
                 fromAway.levelPenalty = 0;
                 headToHead.push(homeTeam === team1name ? { ...fromHome, opponent: team2name } : { ...fromAway, opponent: team2name });
-                // The meeting also counts in each team's own form; it is the most relevant match either of them played.
                 team1.push(homeTeam === team1name ? { ...fromHome, opponent: team2name } : { ...fromAway, opponent: team2name });
                 team2.push(homeTeam === team2name ? { ...fromHome, opponent: team1name } : { ...fromAway, opponent: team1name });
                 continue;
@@ -1657,8 +423,6 @@ function myFunction() {
         const team1Sorted = team1.sort(newestFirst).slice(0, MAX_MATCHES_PER_TEAM);
         const team2Sorted = team2.sort(newestFirst).slice(0, MAX_MATCHES_PER_TEAM);
 
-        // Venue-only lists from matchdata.php (they go deeper than the Overall list).
-        // venue 'home': rows of the team's home section; venue 'away': rows of the team's away section.
         const venueFromMeta = (rows, teamName, otherName, venue) => {
             const isHome = venue === 'home';
             const seen = new Set();
@@ -1685,12 +449,12 @@ function myFunction() {
             });
             return list.sort(newestFirst).slice(0, MAX_MATCHES_PER_TEAM);
         };
+
         const meta = niceJson.meta;
         let team1Home = venueFromMeta(meta && meta.homeOnly, team1name, team2name, 'home');
         let team2Away = venueFromMeta(meta && meta.awayOnly, team2name, team1name, 'away');
-        // Without matchdata.php, use the venue split of the Overall list.
-        if (team1Home.length === 0) team1Home = team1Sorted.filter((match) => match.venue === 'home');
-        if (team2Away.length === 0) team2Away = team2Sorted.filter((match) => match.venue === 'away');
+        if (team1Home.length === 0) team1Home = team1Sorted.filter((m) => m.venue === 'home');
+        if (team2Away.length === 0) team2Away = team2Sorted.filter((m) => m.venue === 'away');
 
         return {
             team1: team1Sorted,
@@ -1701,29 +465,40 @@ function myFunction() {
         };
     }
 
+
     const goalDiff = (match) => match.goalsFor - match.goalsAgainst;
 
-    // Win = 1, draw = 0, loss = -1. Venue is not adjusted: each team plays both home and away,
-    // so the effect largely cancels when the two teams are compared.
     function teamResultForm(matches) {
         const values = matches.map((match) => Math.sign(goalDiff(match)));
         const weights = matches.map((match, index) => matchWeight(match, index));
         return weightedMean(values, weights, 0, FORM_PRIOR_MATCHES);
     }
 
-    // Converts result form into goal units using the typical margin of a decisive match.
+    // Recent momentum streak over last 5 games (-1 to +1)
+    function teamMomentumStreak(matches) {
+        const recent = matches.slice(0, 5);
+        if (recent.length === 0) return 0;
+        let num = 0;
+        let den = 0;
+        recent.forEach((m, idx) => {
+            const w = 1 / (idx + 1);
+            num += Math.sign(goalDiff(m)) * w;
+            den += w;
+        });
+        return den > 0 ? num / den : 0;
+    }
+
     function resultFormScale(matches) {
-        const margins = matches.map((match) => Math.abs(goalDiff(match))).filter((margin) => margin > 0);
+        const margins = matches.map((match) => Math.abs(goalDiff(match))).filter((m) => m > 0);
         return margins.length === 0 ? 1 : mean(margins);
     }
 
-    // Average extra goal margin a team earns by playing at home, pooled over both teams.
     function estimateHomeAdvantage(teamLists) {
         let weightedSum = 0;
         let totalPairs = 0;
         teamLists.forEach((matches) => {
-            const home = matches.filter((match) => match.venue === 'home').map(goalDiff);
-            const away = matches.filter((match) => match.venue === 'away').map(goalDiff);
+            const home = matches.filter((m) => m.venue === 'home').map(goalDiff);
+            const away = matches.filter((m) => m.venue === 'away').map(goalDiff);
             if (home.length < MIN_VENUE_MATCHES_FOR_HFA || away.length < MIN_VENUE_MATCHES_FOR_HFA) return;
             const pairs = Math.min(home.length, away.length);
             weightedSum += ((mean(home) - mean(away)) / 2) * pairs;
@@ -1733,7 +508,6 @@ function myFunction() {
         return (weightedSum / totalPairs) * (totalPairs / (totalPairs + HFA_PRIOR_MATCHES));
     }
 
-    // Goal difference with the venue effect removed, so home and away games compare fairly.
     function neutralGoalDiff(match, homeAdvantage) {
         return goalDiff(match) - (match.levelPenalty ?? 0) - (match.venue === 'home' ? homeAdvantage : -homeAdvantage);
     }
@@ -1744,22 +518,30 @@ function myFunction() {
         return weightedMean(values, weights, 0, FORM_PRIOR_MATCHES);
     }
 
-    // Competition- and recency-weighted goal margin of a team at one venue, pulled towards `prior`.
-    // The margin is the raw one (it includes the venue effect), less any division adjustment.
+    // Separate Attack & Defense rates adjusted for venue and division tier
+    function teamAttackDefense(matches, homeAdvantage, baselinePerTeam) {
+        const halfHfa = homeAdvantage / 2;
+        const atkVals = matches.map((m) => Math.max(0, m.goalsFor - (m.levelPenalty ?? 0) / 2 - (m.venue === 'home' ? halfHfa : -halfHfa)));
+        const defVals = matches.map((m) => Math.max(0, m.goalsAgainst + (m.levelPenalty ?? 0) / 2 + (m.venue === 'home' ? halfHfa : -halfHfa)));
+        const weights = matches.map((m, idx) => matchWeight(m, idx));
+        return {
+            attack: weightedMean(atkVals, weights, baselinePerTeam, FORM_PRIOR_MATCHES),
+            defense: weightedMean(defVals, weights, baselinePerTeam, FORM_PRIOR_MATCHES)
+        };
+    }
+
     function venueStrength(matches, prior) {
         const values = matches.map((match) => goalDiff(match) - (match.levelPenalty ?? 0));
         const weights = matches.map((match, index) => matchWeight(match, index));
         return weightedMean(values, weights, prior, VENUE_PRIOR_MATCHES);
     }
 
-    // Days between the team's latest earlier match and kick-off (matches are newest first), or null if unknown.
     function restDaysBefore(matches, kickoff) {
         if (!Number.isFinite(kickoff)) return null;
         const previous = matches.find((match) => match.date < kickoff);
         return previous ? (kickoff - previous.date) / 86400 : null;
     }
 
-    // Goals a tired team loses. Less than REST_DAYS_FULL days of rest costs a little, up to the cap at REST_DAYS_MAX_PENALTY.
     function restPenalty(restDays, expectedTotal, sport) {
         if (restDays === null) return 0;
         const share = REST_MAX_PENALTY_SHARE_BY_SPORT[sport] ?? REST_MAX_PENALTY_SHARE_DEFAULT;
@@ -1773,9 +555,6 @@ function myFunction() {
         return weightedMean(totals, weights, fallbackTotal, FORM_PRIOR_MATCHES);
     }
 
-    // Compares both teams through opponents they have both played, which cancels out schedule strength.
-    // Each shared opponent is weighted by recency: the comparison is only as fresh as the older of the two
-    // teams' meetings with that opponent, so a recent shared opponent counts for more than an old one.
     function commonOpponentMargin(team1, team2, homeAdvantage) {
         const averageByOpponent = (matches) => {
             const grouped = new Map();
@@ -1788,7 +567,6 @@ function myFunction() {
             });
             return grouped;
         };
-
         const team1ByOpponent = averageByOpponent(team1);
         const team2ByOpponent = averageByOpponent(team2);
         const differences = [];
@@ -1797,11 +575,8 @@ function myFunction() {
             const entry2 = team2ByOpponent.get(opponent);
             if (!entry2) return;
             differences.push(entry1.total / entry1.weight - entry2.total / entry2.weight);
-            // Capped at 1 so an opponent met several times does not count as more than one opponent.
             weights.push(Math.min(1, entry1.weight, entry2.weight));
         });
-        // As with head-to-head, the count is the sum of the weights (three recent shared opponents = about 3,
-        // three old ones = much less), so stale evidence is also trusted less overall.
         const effectiveCount = weights.reduce((sum, weight) => sum + weight, 0);
         return { margin: weightedMean(differences, weights, 0, 0), count: effectiveCount };
     }
@@ -1809,20 +584,16 @@ function myFunction() {
     function headToHeadMargin(headToHead, homeAdvantage) {
         const values = headToHead.map((match) => neutralGoalDiff(match, homeAdvantage));
         const weights = headToHead.map((match, index) => matchWeight(match, index));
-        // Old meetings also count for less in how much head-to-head is trusted overall:
-        // the count is the sum of the age weights (three recent meetings = 3, three from last year = 0.75).
         const effectiveCount = headToHead.reduce((sum, match) => sum + ageWeight(match.date), 0);
         return { margin: weightedMean(values, weights, 0, 0), count: effectiveCount };
     }
 
-    // A team's share of matches that ended level, competition- and recency-weighted, pulled towards the pooled rate.
     function teamDrawRate(matches, pooledRate) {
         const values = matches.map((match) => (match.goalsFor === match.goalsAgainst ? 1 : 0));
         const weights = matches.map((match, index) => matchWeight(match, index));
         return weightedMean(values, weights, pooledRate, DRAW_PRIOR_MATCHES);
     }
 
-    // Mixes the Poisson draw probability with the two teams' own draw rates, then rescales home and away to keep the total at 1.
     function blendDrawRates(poisson, team1, team2) {
         const isDraw = (match) => (match.goalsFor === match.goalsAgainst ? 1 : 0);
         const pooledRate = mean([...team1, ...team2].map(isDraw));
@@ -1834,7 +605,8 @@ function myFunction() {
         return { home: poisson.home * scale, draw, away: poisson.away * scale };
     }
 
-    function poissonProbabilities(lambdaHome, lambdaAway) {
+    // Dixon-Coles low-score correlation adjustment on bivariate Poisson grid
+    function poissonProbabilities(lambdaHome, lambdaAway, rho = 0) {
         const maxLambda = Math.max(lambdaHome, lambdaAway);
         const maxGoals = Math.ceil(maxLambda + POISSON_TAIL_SIGMAS * Math.sqrt(maxLambda)) + 3;
         const homePmf = poissonPmf(lambdaHome, maxGoals);
@@ -1842,20 +614,28 @@ function myFunction() {
         let home = 0, draw = 0, away = 0;
         for (let homeGoals = 0; homeGoals <= maxGoals; homeGoals++) {
             for (let awayGoals = 0; awayGoals <= maxGoals; awayGoals++) {
-                const probability = homePmf[homeGoals] * awayPmf[awayGoals];
+                let tau = 1;
+                if (rho !== 0) {
+                    if (homeGoals === 0 && awayGoals === 0) tau = 1 - lambdaHome * lambdaAway * rho;
+                    else if (homeGoals === 0 && awayGoals === 1) tau = 1 + lambdaHome * rho;
+                    else if (homeGoals === 1 && awayGoals === 0) tau = 1 + lambdaAway * rho;
+                    else if (homeGoals === 1 && awayGoals === 1) tau = 1 - rho;
+                }
+                const probability = Math.max(0, homePmf[homeGoals] * awayPmf[awayGoals] * tau);
                 if (homeGoals > awayGoals) home += probability;
                 else if (homeGoals === awayGoals) draw += probability;
                 else away += probability;
             }
         }
         const total = home + draw + away;
-        return { home: home / total, draw: draw / total, away: away / total };
+        return total > 0 ? { home: home / total, draw: draw / total, away: away / total } : { home: 0.34, draw: 0.32, away: 0.34 };
     }
 
     function marginProbabilities(expectedMargin, spread) {
         const home = normalCdf(expectedMargin / spread);
         return { home, draw: 0, away: 1 - home };
     }
+
 
     function predict(niceJson, sport, method = DEFAULT_METHOD, kickoff = null) {
         const { team1, team2, headToHead, team1Home, team2Away } = collectMatches(niceJson, sport);
@@ -1873,44 +653,54 @@ function myFunction() {
         const h2hWeight = HEAD2HEAD_MAX_WEIGHT * h2h.count / (h2h.count + HEAD2HEAD_PRIOR);
         const neutralMargin = (formMargin + commonWeight * common.margin + h2hWeight * h2h.margin)
             / (1 + commonWeight + h2hWeight);
+
         const allMatches = [...team1, ...team2];
-        const resultFormMargin = (teamResultForm(team1) - teamResultForm(team2)) * resultFormScale(allMatches);
+        const formScale = resultFormScale(allMatches);
+        const resultFormMargin = (teamResultForm(team1) - teamResultForm(team2)) * formScale;
+        const streakMargin = (teamMomentumStreak(team1) - teamMomentumStreak(team2)) * formScale * STREAK_WEIGHT;
+
         let blendedMargin;
         if (method === 'goals') blendedMargin = neutralMargin;
-        else if (method === 'form') blendedMargin = resultFormMargin;
-        else blendedMargin = (1 - FORM_BLEND_WEIGHT) * neutralMargin + FORM_BLEND_WEIGHT * resultFormMargin;
-        // Teams with no shared opponents are judged against different schedules, so trust the margin less.
-        // Teams whose latest league matches are in the same competition are connected even with few shared opponents.
-        // Cups and friendlies do not count: they are exactly where unrelated leagues meet.
-        const latestLeagueCode = (matches) => (matches.find((match) => match.type === 'league' && match.code) || {}).code || null;
+        else if (method === 'form') blendedMargin = resultFormMargin + streakMargin;
+        else blendedMargin = (1 - FORM_BLEND_WEIGHT) * neutralMargin + FORM_BLEND_WEIGHT * resultFormMargin + streakMargin;
+
+        const latestLeagueCode = (matches) => (matches.find((m) => m.type === 'league' && m.code) || {}).code || null;
         const code1 = latestLeagueCode(team1);
         const sameLeague = code1 !== null && code1 === latestLeagueCode(team2);
         const connectionCount = sameLeague ? Math.max(common.count, SAME_LEAGUE_LINK_COUNT) : common.count;
         const linkTrust = MIN_LINK_TRUST + (1 - MIN_LINK_TRUST) * Math.min(1, connectionCount / SHARED_OPPONENTS_FOR_FULL_TRUST);
         const currentMargin = blendedMargin * linkTrust + homeAdvantage;
-        // Team-specific venue form. Each venue strength already contains the home effect once for each side,
-        // so one pooled home advantage is taken out again to keep the match margin on the same footing.
+
         const homeVenueStrength = venueStrength(team1Home, teamStrength(team1, homeAdvantage) + homeAdvantage);
         const awayVenueStrength = venueStrength(team2Away, teamStrength(team2, homeAdvantage) - homeAdvantage);
         const venueMargin = homeVenueStrength - awayVenueStrength - homeAdvantage;
         let expectedMargin = (1 - VENUE_FORM_WEIGHT) * currentMargin + VENUE_FORM_WEIGHT * venueMargin * linkTrust;
 
-        const allTotals = [...team1, ...team2].map((match) => match.goalsFor + match.goalsAgainst);
+        const allTotals = allMatches.map((m) => m.goalsFor + m.goalsAgainst);
         const pooledTotal = mean(allTotals);
+        const baselinePerTeam = Math.max(0.25, pooledTotal / 2);
+        const ad1 = teamAttackDefense(team1, homeAdvantage, baselinePerTeam);
+        const ad2 = teamAttackDefense(team2, homeAdvantage, baselinePerTeam);
+        const adHome = (ad1.attack * ad2.defense) / baselinePerTeam + homeAdvantage / 2;
+        const adAway = Math.max(0.05, (ad2.attack * ad1.defense) / baselinePerTeam - homeAdvantage / 2);
+        const adMargin = (adHome - adAway) * linkTrust;
+        expectedMargin = (1 - ATTACK_DEFENSE_WEIGHT) * expectedMargin + ATTACK_DEFENSE_WEIGHT * adMargin;
+
         const expectedTotal = (teamTempo(team1, pooledTotal) + teamTempo(team2, pooledTotal)) / 2;
         const restHome = restDaysBefore(team1, kickoff);
         const restAway = restDaysBefore(team2, kickoff);
         expectedMargin += restPenalty(restAway, expectedTotal, sport) - restPenalty(restHome, expectedTotal, sport);
+
         const minimumGoals = expectedTotal * MIN_EXPECTED_GOALS_SHARE;
         const expectedHomeGoals = Math.max(minimumGoals, (expectedTotal + expectedMargin) / 2);
         const expectedAwayGoals = Math.max(minimumGoals, (expectedTotal - expectedMargin) / 2);
 
         let probabilities;
         if (POISSON_SPORTS.includes(sport)) {
-            probabilities = blendDrawRates(poissonProbabilities(expectedHomeGoals, expectedAwayGoals), team1, team2);
-        }
-        else {
-            const spread = Math.max(MIN_MARGIN_SPREAD, standardDeviation([...team1, ...team2].map(goalDiff)));
+            const rho = DIXON_COLES_RHO_BY_SPORT[sport] ?? 0;
+            probabilities = blendDrawRates(poissonProbabilities(expectedHomeGoals, expectedAwayGoals, rho), team1, team2);
+        } else {
+            const spread = Math.max(MIN_MARGIN_SPREAD, standardDeviation(allMatches.map(goalDiff)));
             probabilities = marginProbabilities(expectedHomeGoals - expectedAwayGoals, spread);
         }
 
@@ -1926,6 +716,7 @@ function myFunction() {
             commonMargin: common.margin,
             linkTrust,
             venueMargin,
+            streakMargin,
             restDays: { home: restHome, away: restAway },
             commonCount: common.count,
             h2hCount: h2h.count,
@@ -1934,15 +725,6 @@ function myFunction() {
         };
     }
 
-    function standardDeviation(values) {
-        const average = mean(values);
-        return Math.sqrt(mean(values.map((value) => (value - average) ** 2)));
-    }
-
-    // result: true = home side of the market, false = away side, null = no pick.
-    // market: 'win', 'double' or 'draw' (what was actually picked).
-    // Extra probability a pick on each side needs. A signal that favours the home side argues against an away pick,
-    // and the other way round. Draw picks are exempt (pickResult does not use the boost for them).
     function conflictBoosts(calculated) {
         const boosts = { home: 0, away: 0 };
         const minMargin = CONFLICT_MARGIN_SHARE * (calculated.expectedTotal || 0);
@@ -1988,7 +770,6 @@ function myFunction() {
         return NO_PICK;
     }
 
-    // Probability of the side that was actually picked; used to choose which picks to keep when there are extras.
     function pickProbability(probabilities, pick) {
         const { home, draw, away } = probabilities;
         if (pick.market === 'double') return pick.result ? home + draw : draw + away;
@@ -1998,35 +779,2133 @@ function myFunction() {
 
     function outcomes(calculatedJson, matchJson) {
         const { team1name, team2name } = matchJson.names;
-        const percent = (probability) => Math.round(probability * 100);
-        const rounded = (value) => Math.round(value * 100) / 100;
-
+        const percent = (p) => Math.round(p * 100);
+        const rounded = (v) => Math.round(v * 100) / 100;
         const pick = calculatedJson.enoughData
-            ? pickResult(selType.value, Number(selectElement.value), calculatedJson.probabilities, conflictBoosts(calculatedJson))
+            ? pickResult(selMarket.value, Number(selStrictness.value), calculatedJson.probabilities, conflictBoosts(calculatedJson))
             : NO_PICK;
-
         const probabilities = calculatedJson.probabilities || { home: 0, draw: 0, away: 0 };
         const log = {
             model: MODEL_VERSION,
             team1: team1name,
             team2: team2name,
-            score1: percent(probabilities.home),            // win probability %
+            score1: percent(probabilities.home),
             score2: percent(probabilities.away),
-            sum1: rounded(calculatedJson.expectedHomeGoals || 0), // expected goals
+            sum1: rounded(calculatedJson.expectedHomeGoals || 0),
             sum2: rounded(calculatedJson.expectedAwayGoals || 0),
-            master: rounded(calculatedJson.commonMargin || 0),    // common-opponent margin
+            master: rounded(calculatedJson.commonMargin || 0),
             head2head: rounded(calculatedJson.headToHeadMargin || 0),
             formGoals: rounded(calculatedJson.goalsMargin || 0),
             formResults: rounded(calculatedJson.formMargin || 0),
+            venueEdge: rounded(calculatedJson.venueMargin || 0),
+            streakEdge: rounded(calculatedJson.streakMargin || 0),
             draw: percent(probabilities.draw),
-            trust: rounded(calculatedJson.linkTrust ?? 1),   // 1 = teams are well connected through shared opponents
+            trust: rounded(calculatedJson.linkTrust ?? 1),
             games1: calculatedJson.matches1,
             games2: calculatedJson.matches2,
             result: pick.result,
             market: pick.market
         };
-
         calculatedJson.result = pick.result;
         return log;
     }
-};
+
+
+    // --- Saved Slips API & Store ---
+    const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+    let storeLock = Promise.resolve();
+
+    async function fetchSavedRaw(strict = false) {
+        return new Promise((resolve, reject) => {
+            $.ajax({
+                url: `${PASTE_URL}?saved`,
+                method: 'GET',
+                dataType: 'json',
+                timeout: 8000,
+                success: function (response) {
+                    try {
+                        if (response.Status === '200' && response.data && response.data.trim() !== '') {
+                            resolve(JSON.parse(response.data));
+                        } else if (strict && response.Status !== '200') {
+                            reject(new Error('Saved results could not be read, Status ' + response.Status));
+                        } else {
+                            resolve({});
+                        }
+                    } catch (err) { reject(err); }
+                },
+                error: function (err) { reject(err); }
+            });
+        });
+    }
+
+    async function saveSavedRaw(payload) {
+        return new Promise((resolve, reject) => {
+            $.ajax({
+                url: PASTE_URL,
+                method: 'POST',
+                data: { save: JSON.stringify(payload), pin: PASTE_PIN },
+                dataType: 'json',
+                timeout: 8000,
+                success: function (response) { resolve(response); },
+                error: function (err) { reject(err); }
+            });
+        });
+    }
+
+    async function changeStore(change) {
+        const previous = storeLock;
+        let release;
+        storeLock = new Promise((r) => { release = r; });
+        await previous;
+        try {
+            let lastError = null;
+            for (let attempt = 1; attempt <= STORE_ATTEMPTS; attempt++) {
+                try {
+                    const stored = await fetchSavedRaw(true);
+                    const outcome = change(stored);
+                    if (outcome.done !== undefined) return outcome.done;
+                    await saveSavedRaw(stored);
+                    const check = await fetchSavedRaw(true);
+                    if (outcome.verify(check)) return true;
+                    lastError = new Error('Change not verified after save');
+                } catch (err) { lastError = err; }
+                if (attempt < STORE_ATTEMPTS) await delay(STORE_RETRY_DELAY_MS);
+            }
+            return false;
+        } finally { release(); }
+    }
+
+    async function manageGame(action, datas = null, lastValue = null) {
+        let filteredData = null;
+        if (datas) {
+            const oddsObject = datas.find((item) => item && item.odds);
+            const odds = Object.keys(oddsObject?.odds || {}).map(Number);
+            const result = datas.filter((item) => item && item.game && odds.includes(item.game.num));
+            const lastKey = datas.find((item) => typeof item === 'string');
+            result.push({ odds: oddsObject?.odds });
+            result.push(lastKey);
+            filteredData = result;
+        }
+        if (action === 'save') {
+            if (!filteredData) return false;
+            const code = filteredData[filteredData.length - 1];
+            const times = filteredData.filter((i) => i.game && i.game.time).map((i) => parseInt(i.game.time, 10));
+            if (times.length === 0) return false;
+            const largestTime = Math.max(...times);
+            const adjustedTime = new Date((largestTime + 3600) * 1000);
+            const sameCode = (sub) => Array.isArray(sub) && sub[sub.length - 1] === code;
+            const ok = await changeStore((stored) => {
+                if (typeof code === 'string' && code !== '' && Object.values(stored).some(sameCode)) return { done: true };
+                let isoString = adjustedTime.toISOString();
+                for (let bump = 1; stored[isoString] !== undefined; bump++) {
+                    isoString = new Date(adjustedTime.getTime() + bump).toISOString();
+                }
+                stored[isoString] = filteredData;
+                return { verify: (check) => Array.isArray(check[isoString]) && check[isoString].length === filteredData.length };
+            });
+            if (ok) refreshSavedCount(true);
+            return ok;
+        } else if (action === 'get') {
+            const storedData = await fetchSavedRaw(false);
+            state.savedSlips = storedData || {};
+            updateSavedBadge();
+            return state.savedSlips;
+        } else if (action === 'delete') {
+            const codes = Array.isArray(lastValue) ? lastValue.filter((c) => typeof c === 'string' && c !== '') : (typeof lastValue === 'string' && lastValue !== '' ? [lastValue] : []);
+            if (codes.length === 0) return false;
+            const codeSet = new Set(codes);
+            const hasCode = (sub) => Array.isArray(sub) && codeSet.has(String(sub[sub.length - 1] || ''));
+            const ok = await changeStore((stored) => {
+                const keys = Object.keys(stored).filter((k) => hasCode(stored[k]));
+                if (keys.length === 0) return { done: true };
+                keys.forEach((k) => delete stored[k]);
+                return { verify: (check) => !Object.values(check).some(hasCode) };
+            });
+            if (ok) refreshSavedCount(true);
+            return ok;
+        }
+    }
+
+    function updateSavedBadge() {
+        if (!savedBadge) return;
+        const n = Object.keys(state.savedSlips || {}).length;
+        savedBadge.textContent = String(n);
+    }
+
+    async function refreshSavedCount(force = false) {
+        try {
+            if (force || Object.keys(state.savedSlips).length === 0) {
+                await manageGame('get');
+            } else {
+                updateSavedBadge();
+            }
+        } catch (_) {}
+    }
+
+
+    // --- Reactive Slip Renderer & Live Polling Engine ---
+    let liveScoreRun = 0;
+
+    function evaluatePickState(liveScores, item) {
+        if (!liveScores || liveScores.currenttime < Number(item.game.time) || (liveScores.home == null && liveScores.away == null)) {
+            return { status: 'upcoming', correct: null, scoreText: 'Not yet started' };
+        }
+        const rawText = item.log.result
+            ? `${liveScores.home}:${liveScores.away}`
+            : `${liveScores.away}:${liveScores.home}`;
+        const winOrDraw = /win\s+or\s+draw/i.test(item.game.statement);
+        const justDraw = /(?<!win\s+or\s+)draw/i.test(item.game.statement);
+        const homeSideWins = (liveScores.home > liveScores.away && item.log.result) || (liveScores.home < liveScores.away && !item.log.result);
+        const drawn = liveScores.home == liveScores.away;
+        const correct = winOrDraw ? (homeSideWins || drawn) : justDraw ? drawn : homeSideWins;
+        const status = liveScores.live ? 'live' : (correct ? 'winning' : 'losing');
+        return { status, correct, scoreText: rawText, live: liveScores.live, note: liveScores.statusNote || '' };
+    }
+
+    function updateFilterCountsAndSummary() {
+        const cards = Array.from(resultEl.querySelectorAll('.match-card'));
+        let all = cards.length, live = 0, winning = 0, losing = 0, upcoming = 0;
+        cards.forEach((card) => {
+            const st = card.dataset.state || 'upcoming';
+            const isLive = card.dataset.live === '1';
+            if (isLive) live++;
+            if (st === 'winning') winning++;
+            else if (st === 'losing') losing++;
+            else upcoming++;
+        });
+        if (cntAll) cntAll.textContent = String(all);
+        if (cntLive) cntLive.textContent = String(live);
+        if (cntWin) cntWin.textContent = String(winning);
+        if (cntLose) cntLose.textContent = String(losing);
+        if (cntUp) cntUp.textContent = String(upcoming);
+
+        const livePill = document.getElementById('summaryLiveScore');
+        if (livePill && all > 0) {
+            livePill.textContent = `${winning} Winning · ${losing} Behind · ${upcoming} Upcoming` + (live > 0 ? ` (${live} Live)` : '');
+        }
+        if (live > 0) setLivePill(true, `${live} Live`);
+        else if (all > 0) setLivePill(false, `${winning}/${all} Winning`);
+    }
+
+    function applyCardFilters() {
+        const cards = Array.from(resultEl.querySelectorAll('.match-card'));
+        const q = (state.searchQuery || '').toLowerCase();
+        cards.forEach((card) => {
+            const st = card.dataset.state || 'upcoming';
+            const isLive = card.dataset.live === '1';
+            let matchFilter = true;
+            if (state.filter === 'live') matchFilter = isLive;
+            else if (state.filter === 'winning') matchFilter = st === 'winning';
+            else if (state.filter === 'losing') matchFilter = st === 'losing';
+            else if (state.filter === 'upcoming') matchFilter = st === 'upcoming';
+            const matchQuery = !q || (card.textContent || '').toLowerCase().includes(q);
+            card.style.display = matchFilter && matchQuery ? '' : 'none';
+        });
+    }
+
+    function renderLiveScore(card, scoreEl, liveScores, item, prevSnapshot) {
+        const evalState = evaluatePickState(liveScores, item);
+        const prev = prevSnapshot || {};
+        const prevTotal = (prev.home ?? 0) + (prev.away ?? 0);
+        const currTotal = (liveScores.home ?? 0) + (liveScores.away ?? 0);
+
+        if (evalState.status === 'upcoming') {
+            scoreEl.className = 'score-badge';
+            scoreEl.textContent = 'Not yet started';
+            card.className = 'match-card';
+            card.dataset.state = 'upcoming';
+            card.dataset.live = '0';
+            return evalState;
+        }
+
+        const stateClass = evalState.correct ? 'win' : 'lose';
+        scoreEl.className = 'score-badge ' + stateClass;
+        scoreEl.innerHTML = '';
+        if (evalState.live) {
+            const sp = document.createElement('span');
+            sp.className = 'spinner-inline';
+            scoreEl.appendChild(sp);
+        }
+        const txt = document.createElement('span');
+        const statusWord = evalState.live ? (evalState.correct ? 'Winning' : 'Behind') : (evalState.correct ? 'Won' : 'Lost');
+        txt.textContent = `${evalState.scoreText} · ${statusWord}` + (evalState.note ? ` (${evalState.note})` : '');
+        scoreEl.appendChild(txt);
+
+        card.className = 'match-card ' + (evalState.correct ? 'state-winning' : 'state-losing') + (evalState.live ? ' state-live' : '');
+        card.dataset.state = evalState.correct ? 'winning' : 'losing';
+        card.dataset.live = evalState.live ? '1' : '0';
+
+        const feedLine = card.querySelector('.card-live-feed');
+        if (feedLine) {
+            const details = [];
+            if (evalState.live) details.push('Live now');
+            else details.push('Full time');
+            if (evalState.note) details.push(evalState.note);
+            details.push(evalState.correct ? 'Pick on track' : 'Pick currently behind');
+            feedLine.textContent = details.join(' · ');
+            feedLine.classList.add('active');
+        }
+
+        if (prev.home !== undefined && prev.home !== null && currTotal > prevTotal) {
+            card.classList.remove('goal-flash');
+            void card.offsetWidth;
+            card.classList.add('goal-flash');
+            const msg = `GOAL! ${item.log.team1} ${liveScores.home}-${liveScores.away} ${item.log.team2} (${item.game.statement})`;
+            logEvent(msg, evalState.correct ? 'goal' : 'warn');
+            showToast(evalState.correct ? 'Goal — Pick On Track' : 'Goal Alert', msg, evalState.correct ? 'goal' : 'warn');
+            playChime('goal');
+        } else if (prev.correct !== null && prev.correct !== undefined && prev.correct !== evalState.correct) {
+            const msg = evalState.correct
+                ? `Pick flipped to WINNING: ${item.game.statement} (${evalState.scoreText})`
+                : `Pick fell BEHIND: ${item.game.statement} (${evalState.scoreText})`;
+            logEvent(msg, evalState.correct ? 'goal' : 'bad');
+            playChime(evalState.correct ? 'win' : 'bad');
+        }
+        return evalState;
+    }
+
+
+    function buildWhyText(item) {
+        const log = item.log || {};
+        const t1 = log.team1 || 'Home';
+        const t2 = log.team2 || 'Away';
+        const fav = log.result === false ? t2 : t1;
+        const lines = [];
+
+        if (log.draw !== undefined && log.draw > 0) {
+            lines.push(`Chances: ${t1} ${log.score1 ?? 0}% · Draw ${log.draw}% · ${t2} ${log.score2 ?? 0}%`);
+        } else {
+            lines.push(`Win chance: ${t1} ${log.score1 ?? 0}% vs ${t2} ${log.score2 ?? 0}%`);
+        }
+
+        if (log.sum1 != null && log.sum2 != null) {
+            lines.push(`Expected score: ${t1} ${Number(log.sum1).toFixed(1)} – ${Number(log.sum2).toFixed(1)} ${t2}`);
+        }
+
+        const reasons = [];
+        const describeEdge = (val, label) => {
+            if (!Number.isFinite(val) || Math.abs(val) < 0.15) return;
+            const leader = val > 0 ? t1 : t2;
+            const strength = Math.abs(val) >= 1.2 ? 'strongly favors' : 'favors';
+            reasons.push(`${label} ${strength} ${leader}`);
+        };
+        describeEdge(log.formResults, 'Recent match results');
+        describeEdge(log.formGoals, 'Scoring & defense');
+        describeEdge(log.master, 'Results vs shared opponents');
+        describeEdge(log.head2head, 'Head-to-head history');
+        describeEdge(log.venueEdge, 'Home/away record');
+        describeEdge(log.streakEdge, 'Current winning streak');
+
+        if (reasons.length > 0) {
+            lines.push('');
+            lines.push('Why ' + fav + ':');
+            reasons.forEach((r) => lines.push('• ' + r));
+        }
+        if (log.games1 || log.games2) {
+            const conf = Math.round((log.trust ?? 1) * 100);
+            lines.push('');
+            lines.push(`Based on ${log.games1 || 0} recent ${t1} games & ${log.games2 || 0} ${t2} games (${conf}% data reliability).`);
+        }
+        return lines.join('\n');
+    }
+
+    async function renderActiveSlip(array, logLoad = true) {
+        state.slip = { rawArray: array };
+        state.savedListOpen = false;
+        const odds = array.find((item) => item && item.odds)?.odds || {};
+        const oddsLength = Object.keys(odds).length;
+        const key = array[array.length - 1];
+        let calcOdds = 1;
+        const hold = [];
+        const firstChecks = [];
+
+        const validGames = array.filter((item) => item && item.game && item.log && odds[item.game.num]);
+        const sortOrder = selSort.value;
+        if (sortOrder === 'time') {
+            validGames.sort((a, b) => Number(a.game.time) - Number(b.game.time));
+        } else if (sortOrder === 'odds') {
+            validGames.sort((a, b) => (odds[a.game.num] || Infinity) - (odds[b.game.num] || Infinity));
+        } else if (sortOrder === 'confidence') {
+            const conf = (it) => {
+                const l = it.log || {};
+                if (l.market === 'double') return l.result ? (l.score1 + l.draw) : (l.draw + l.score2);
+                if (l.market === 'draw') return l.draw;
+                return l.result ? l.score1 : l.score2;
+            };
+            validGames.sort((a, b) => conf(b) - conf(a));
+        }
+
+        validGames.forEach((item) => {
+            calcOdds *= Number(odds[item.game.num]) || 1;
+        });
+
+        if (slipSummaryBar) {
+            slipSummaryBar.style.display = '';
+            slipSummaryBar.innerHTML = '';
+            const metrics = document.createElement('div');
+            metrics.className = 'summary-metrics';
+
+            const addMetric = (label, val, cls = '', id = '') => {
+                const b = document.createElement('div');
+                b.className = 'metric-block';
+                const l = document.createElement('span');
+                l.className = 'metric-label';
+                l.textContent = label;
+                const v = document.createElement('span');
+                v.className = 'metric-val' + (cls ? ' ' + cls : '');
+                if (id) v.id = id;
+                v.textContent = val;
+                b.appendChild(l);
+                b.appendChild(v);
+                metrics.appendChild(b);
+            };
+            addMetric('Booking Code', key || 'N/A', 'accent');
+            addMetric('Selections', `${validGames.length} / ${oddsLength}`);
+            addMetric('Total Odds', calcOdds.toFixed(2), 'accent');
+            addMetric('Live Tracker', 'Checking...', '', 'summaryLiveScore');
+            slipSummaryBar.appendChild(metrics);
+
+            const actions = document.createElement('div');
+            actions.className = 'summary-actions';
+
+            const backBtn = document.createElement('button');
+            backBtn.type = 'button';
+            backBtn.className = 'slip-btn';
+            backBtn.textContent = '← All Saved Slips';
+            backBtn.addEventListener('click', withBtnSpinner(backBtn, '', openSavedSlipsView));
+            actions.appendChild(backBtn);
+
+            if (typeof key === 'string' && key !== '') {
+                const copyBtn = document.createElement('button');
+                copyBtn.type = 'button';
+                copyBtn.className = 'slip-btn';
+                copyBtn.textContent = 'Copy Code';
+                copyBtn.addEventListener('click', () => {
+                    flashBtnSpinner(copyBtn);
+                    navigator.clipboard?.writeText(key);
+                    showToast('Copied Code', `Sportybet code ${key} copied to clipboard.`);
+                });
+                actions.appendChild(copyBtn);
+
+                const playLink = document.createElement('a');
+                playLink.className = 'slip-btn play';
+                playLink.href = `https://www.sportybet.com?shareCode=${encodeURIComponent(key)}&c=ng`;
+                playLink.target = '_blank';
+                playLink.rel = 'noopener noreferrer';
+                playLink.textContent = 'Play on Sportybet';
+                actions.appendChild(playLink);
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.id = 'delete-saved';
+                delBtn.className = 'slip-btn danger';
+                delBtn.style.display = 'none';
+                delBtn.textContent = 'Delete Slip';
+                actions.appendChild(delBtn);
+            }
+            slipSummaryBar.appendChild(actions);
+        }
+
+        resultEl.innerHTML = '';
+        const grid = document.createElement('div');
+        grid.className = 'matches-grid';
+        resultEl.appendChild(grid);
+
+        validGames.forEach((item, index) => {
+            const gameOdds = odds[item.game.num];
+            const card = document.createElement('article');
+            card.className = 'match-card';
+            card.id = String(item.game.num);
+            card.dataset.state = 'upcoming';
+            card.dataset.live = '0';
+
+            const top = document.createElement('div');
+            top.className = 'card-top';
+            const numSpan = document.createElement('span');
+            numSpan.className = 'card-num';
+            numSpan.textContent = `#${index + 1}`;
+            const leagueSpan = document.createElement('span');
+            leagueSpan.className = 'card-league';
+            leagueSpan.textContent = item.game.league || '';
+            const oddChip = document.createElement('span');
+            oddChip.className = 'odd-chip';
+            oddChip.textContent = `@ ${gameOdds}`;
+            top.appendChild(numSpan);
+            top.appendChild(leagueSpan);
+            top.appendChild(oddChip);
+            card.appendChild(top);
+
+            const pickDiv = document.createElement('div');
+            pickDiv.className = 'card-pick';
+            pickDiv.textContent = item.game.statement;
+            card.appendChild(pickDiv);
+
+            const metaRow = document.createElement('div');
+            metaRow.className = 'card-meta-row';
+            const timeSpan = document.createElement('span');
+            timeSpan.textContent = formatTime(item.game.time);
+            const xgSpan = document.createElement('span');
+            xgSpan.textContent = (item.log.sum1 != null && item.log.sum2 != null) ? `Est. Score ${Number(item.log.sum1).toFixed(1)} - ${Number(item.log.sum2).toFixed(1)}` : '';
+            metaRow.appendChild(timeSpan);
+            metaRow.appendChild(xgSpan);
+            card.appendChild(metaRow);
+
+            const probWrap = document.createElement('div');
+            probWrap.className = 'prob-bar-wrap';
+            const track = document.createElement('div');
+            track.className = 'prob-track';
+            const fill = document.createElement('div');
+            fill.className = 'prob-fill';
+            const edgePct = item.log.market === 'double'
+                ? (item.log.result ? (item.log.score1 + item.log.draw) : (item.log.draw + item.log.score2))
+                : item.log.market === 'draw' ? item.log.draw : (item.log.result ? item.log.score1 : item.log.score2);
+            fill.style.width = `${Math.min(100, Math.max(0, edgePct || 0))}%`;
+            track.appendChild(fill);
+            const probLbl = document.createElement('span');
+            probLbl.className = 'prob-label';
+            probLbl.textContent = `${edgePct || 0}% win chance`;
+            probWrap.appendChild(track);
+            probWrap.appendChild(probLbl);
+            card.appendChild(probWrap);
+
+            const footer = document.createElement('div');
+            footer.className = 'card-footer';
+            const scoreBadge = document.createElement('span');
+            scoreBadge.className = 'score-badge';
+            scoreBadge.id = `score-${item.game.key}`;
+            scoreBadge.textContent = 'Checking...';
+            footer.appendChild(scoreBadge);
+
+            const cardActions = document.createElement('div');
+            cardActions.className = 'card-actions';
+
+            const whyBtn = document.createElement('button');
+            whyBtn.type = 'button';
+            whyBtn.className = 'card-btn';
+            whyBtn.textContent = 'Why';
+            const whyDrawer = document.createElement('div');
+            whyDrawer.className = 'why-drawer';
+            whyDrawer.textContent = buildWhyText(item);
+            whyBtn.addEventListener('click', () => { whyDrawer.classList.toggle('open'); });
+
+            const h2hLink = document.createElement('a');
+            h2hLink.className = 'card-btn';
+            h2hLink.href = `https://www.livescore.in/match/${item.game.key}/#/h2h/overall`;
+            h2hLink.target = '_blank';
+            h2hLink.rel = 'noopener noreferrer';
+            h2hLink.textContent = 'H2H';
+
+            cardActions.appendChild(whyBtn);
+            cardActions.appendChild(h2hLink);
+            footer.appendChild(cardActions);
+            const liveFeedEl = document.createElement('div');
+            liveFeedEl.className = 'card-live-feed';
+            card.appendChild(liveFeedEl);
+            card.appendChild(footer);
+            card.appendChild(whyDrawer);
+            grid.appendChild(card);
+
+            firstChecks.push((async () => {
+                const liveScores = await checkLiveScores(item.game.key);
+                const evalState = renderLiveScore(card, scoreBadge, liveScores, item, state.liveScores[item.game.key]);
+                state.liveScores[item.game.key] = { home: liveScores.home, away: liveScores.away, correct: evalState.correct };
+                if (evalState.status === 'upcoming' || liveScores.live) hold.push(item);
+                updateFilterCountsAndSummary();
+            })());
+        });
+
+        updateFilterCountsAndSummary();
+        applyCardFilters();
+        if (logLoad) {
+            logEvent(`Loaded slip ${key || ''} (${validGames.length} games, ${calcOdds.toFixed(2)}x odds)`, 'info');
+            setAnalyst(`Tracking ${validGames.length} selections on slip ${key || ''} (${calcOdds.toFixed(2)}x total odds).`, 'speaking');
+        }
+
+        const deleteButton = document.getElementById('delete-saved');
+        function updateDeleteButton() {
+            if (!deleteButton) return;
+            const startedBefore = Date.now() / 1000 - MIN_HOURS_AFTER_KICKOFF * 3600;
+            const allPlayed = validGames.length > 0 && hold.length === 0 && validGames.every((item) => Number(item.game.time) <= startedBefore);
+            deleteButton.style.display = allPlayed ? 'inline-flex' : 'none';
+        }
+        if (deleteButton) {
+            deleteButton.onclick = async () => {
+                if (!window.confirm(`Delete saved slip (${key})? All ${validGames.length} games have finished.`)) return;
+                deleteButton.disabled = true;
+                deleteButton.textContent = 'Deleting...';
+                let removed = false;
+                try { removed = await manageGame('delete', null, key); } catch (err) { console.error(err); }
+                if (removed) {
+                    liveScoreRun++;
+                    if (slipSummaryBar) slipSummaryBar.style.display = 'none';
+                    resultEl.innerHTML = '<div class="alert-banner success">Saved slip deleted.';
+                    logEvent(`Deleted finished slip ${key}`, 'info');
+                } else {
+                    deleteButton.disabled = false;
+                    deleteButton.textContent = 'Delete Slip';
+                    showToast('Delete Failed', 'Could not delete this slip right now.');
+                }
+            };
+        }
+
+        async function updateLiveScores() {
+            const uniqueHold = [...new Set(hold)].filter((item) => item.game && item.log && odds[item.game.num]);
+            const nextHold = [];
+            await Promise.all(uniqueHold.map(async (item) => {
+                const liveScores = await checkLiveScores(item.game.key);
+                const card = document.getElementById(String(item.game.num));
+                const scoreBadge = document.getElementById(`score-${item.game.key}`);
+                if (card && scoreBadge) {
+                    const evalState = renderLiveScore(card, scoreBadge, liveScores, item, state.liveScores[item.game.key]);
+                    state.liveScores[item.game.key] = { home: liveScores.home, away: liveScores.away, correct: evalState.correct };
+                    if (evalState.status === 'upcoming' || liveScores.live) nextHold.push(item);
+                }
+            }));
+            updateFilterCountsAndSummary();
+            applyCardFilters();
+            return nextHold;
+        }
+
+        const runId = ++liveScoreRun;
+        Promise.allSettled(firstChecks).then(() => { if (runId === liveScoreRun) updateDeleteButton(); });
+        (async () => {
+            await Promise.allSettled([...firstChecks, delay(LIVE_POLL_INTERVAL_MS)]);
+            while (runId === liveScoreRun && hold.length > 0 && hold.some((it) => document.getElementById(`score-${it.game.key}`))) {
+                const [nextHold] = await Promise.all([updateLiveScores(), delay(LIVE_POLL_INTERVAL_MS)]);
+                if (runId !== liveScoreRun) return;
+                hold = nextHold;
+                updateDeleteButton();
+            }
+        })().catch((err) => console.error(err));
+    }
+
+
+    // --- Saved Slips Drawer & Scanner Engine ---
+    function withBtnSpinner(btn, busyText, fn) {
+        return async (...args) => {
+            if (!btn || btn.dataset.busy === '1') return;
+            btn.dataset.busy = '1';
+            const prevHtml = btn.innerHTML;
+            const prevDisabled = btn.disabled;
+            btn.disabled = true;
+            btn.innerHTML = `<span class="spinner-inline"></span>${busyText ? ' ' + busyText : ''}`;
+            try {
+                return await fn(...args);
+            } finally {
+                btn.dataset.busy = '0';
+                btn.disabled = prevDisabled;
+                if (btn.isConnected) btn.innerHTML = prevHtml;
+            }
+        };
+    }
+
+    function flashBtnSpinner(btn) {
+        if (!btn || btn.dataset.busy === '1') return;
+        btn.dataset.busy = '1';
+        const prevHtml = btn.innerHTML;
+        btn.innerHTML = '<span class="spinner-inline"></span>';
+        setTimeout(() => {
+            btn.dataset.busy = '0';
+            if (btn.isConnected) btn.innerHTML = prevHtml;
+        }, 260);
+    }
+
+    async function evaluateSavedSlipDot(games) {
+        if (!Array.isArray(games) || games.length === 0) return 'gray';
+        let anyWon = false;
+        let anyLost = false;
+        let anyLive = false;
+        await Promise.all(games.map(async (item) => {
+            try {
+                const liveScores = await checkLiveScores(item.game.key);
+                const ev = evaluatePickState(liveScores, item);
+                if (ev.status === 'live') anyLive = true;
+                else if (ev.status === 'winning') anyWon = true;
+                else if (ev.status === 'losing') anyLost = true;
+            } catch (_) {}
+        }));
+        if (anyLost) return 'red';
+        if (anyLive) return 'yellow';
+        if (anyWon) return 'green';
+        return 'gray';
+    }
+    async function openSavedSlipsView() {
+        state.savedListOpen = true;
+        if (slipSummaryBar) slipSummaryBar.style.display = 'none';
+        resultEl.innerHTML = '<div id="status"><span class="spinner-inline"></span> Loading saved slips...</div>';
+        try {
+            const allData = await manageGame('get');
+            let entries = Object.entries(allData || {}).reverse();
+            resultEl.innerHTML = '';
+            if (entries.length === 0) {
+                resultEl.innerHTML = '<div class="empty-hero"><span class="empty-badge">SAVED SLIPS</span><h2>No saved slips found</h2><p>Run a scan to generate and auto-save a new booking slip.</p></div>';
+                return;
+            }
+            const selectedCodes = new Set();
+            const dotStateByCode = new Map();
+            const wrap = document.createElement('div');
+            wrap.className = 'saved-picker';
+
+            const toolbar = document.createElement('div');
+            toolbar.className = 'saved-toolbar';
+            const filterInput = document.createElement('input');
+            filterInput.type = 'text';
+            filterInput.className = 'saved-search';
+            filterInput.placeholder = 'Filter saved slips by code or team name...';
+            toolbar.appendChild(filterInput);
+
+            const selectAllLabel = document.createElement('label');
+            selectAllLabel.className = 'toggle-row';
+            selectAllLabel.style.padding = '7px 10px';
+            const selectAllSpan = document.createElement('span');
+            const selectAllStrong = document.createElement('strong');
+            selectAllStrong.textContent = 'Select All';
+            selectAllSpan.appendChild(selectAllStrong);
+            const selectAllInput = document.createElement('input');
+            selectAllInput.type = 'checkbox';
+            selectAllInput.id = 'savedSelectAllToggle';
+            const selectAllSwitch = document.createElement('span');
+            selectAllSwitch.className = 'toggle-switch';
+            selectAllSwitch.setAttribute('aria-hidden', 'true');
+            selectAllLabel.appendChild(selectAllSpan);
+            selectAllLabel.appendChild(selectAllInput);
+            selectAllLabel.appendChild(selectAllSwitch);
+            toolbar.appendChild(selectAllLabel);
+
+            const bulkDelBtn = document.createElement('button');
+            bulkDelBtn.type = 'button';
+            bulkDelBtn.className = 'slip-btn danger';
+            bulkDelBtn.style.display = 'none';
+            bulkDelBtn.textContent = 'Delete Selected (0)';
+            toolbar.appendChild(bulkDelBtn);
+            wrap.appendChild(toolbar);
+
+            const list = document.createElement('div');
+            list.className = 'saved-list';
+            wrap.appendChild(list);
+            resultEl.appendChild(wrap);
+
+            const syncBulkUi = () => {
+                const n = selectedCodes.size;
+                bulkDelBtn.style.display = n > 0 ? 'inline-flex' : 'none';
+                bulkDelBtn.textContent = `Delete Selected (${n})`;
+                const visibleCodes = Array.from(list.querySelectorAll('.saved-card')).map((el) => el.dataset.code).filter(Boolean);
+                if (selectAllInput) {
+                    selectAllInput.checked = visibleCodes.length > 0 && visibleCodes.every((c) => selectedCodes.has(c));
+                }
+            };
+
+            const deleteCodes = async (codesToDelete) => {
+                const clean = codesToDelete.filter(Boolean);
+                if (clean.length === 0) return;
+                const ok = await manageGame('delete', null, clean);
+                if (ok) {
+                    const rmSet = new Set(clean);
+                    entries = entries.filter(([, sub]) => !(Array.isArray(sub) && rmSet.has(String(sub[sub.length - 1] || ''))));
+                    clean.forEach((c) => selectedCodes.delete(c));
+                    if (entries.length === 0) {
+                        resultEl.innerHTML = '<div class="empty-hero"><span class="empty-badge">SAVED SLIPS</span><h2>No saved slips found</h2><p>Run a scan to generate and auto-save a new booking slip.</p></div>';
+                        return;
+                    }
+                    renderCards(filterInput.value);
+                    showToast('Deleted', `Removed ${clean.length} saved slip(s).`);
+                } else {
+                    showToast('Delete Failed', 'Could not delete saved slip(s) right now.');
+                }
+            };
+
+            bulkDelBtn.addEventListener('click', withBtnSpinner(bulkDelBtn, 'Deleting...', async () => {
+                await deleteCodes(Array.from(selectedCodes));
+            }));
+
+            const renderCards = (query = '') => {
+                list.innerHTML = '';
+                const q = query.trim().toLowerCase();
+                entries.forEach(([expiryKey, subArray]) => {
+                    if (!Array.isArray(subArray) || subArray.length === 0) return;
+                    const code = String(subArray[subArray.length - 1] || '');
+                    const games = subArray.filter((it) => it && it.game && it.log);
+                    const teamsText = games.map((g) => `${g.log.team1} ${g.log.team2}`).join(' ');
+                    if (q && !code.toLowerCase().includes(q) && !teamsText.toLowerCase().includes(q)) return;
+
+                    const oddsObj = subArray.find((it) => it && it.odds)?.odds || {};
+                    const totalOdds = games.reduce((acc, g) => acc * (Number(oddsObj[g.game.num]) || 1), 1);
+
+                    const card = document.createElement('div');
+                    card.className = 'saved-card' + (selectedCodes.has(code) ? ' selected' : '');
+                    card.dataset.code = code;
+                    card.setAttribute('role', 'button');
+                    card.tabIndex = 0;
+
+                    const topRow = document.createElement('div');
+                    topRow.className = 'saved-card-top';
+
+                    const leftGroup = document.createElement('div');
+                    leftGroup.className = 'saved-card-left';
+
+                    const dot = document.createElement('span');
+                    dot.className = 'status-dot ' + (dotStateByCode.get(code) || 'gray');
+
+                    const cDiv = document.createElement('div');
+                    cDiv.className = 'saved-code';
+                    cDiv.textContent = code || 'Unknown Code';
+
+                    leftGroup.appendChild(dot);
+                    leftGroup.appendChild(cDiv);
+
+                    const rightGroup = document.createElement('div');
+                    rightGroup.className = 'saved-card-left';
+
+                    const selToggle = document.createElement('label');
+                    selToggle.className = 'saved-select-toggle';
+                    selToggle.title = 'Select slip';
+                    const selChk = document.createElement('input');
+                    selChk.type = 'checkbox';
+                    selChk.checked = selectedCodes.has(code);
+                    const selPill = document.createElement('span');
+                    selPill.className = 'saved-select-pill';
+                    selToggle.appendChild(selChk);
+                    selToggle.appendChild(selPill);
+                    selToggle.addEventListener('click', (e) => e.stopPropagation());
+                    selChk.addEventListener('change', () => {
+                        if (selChk.checked) selectedCodes.add(code);
+                        else selectedCodes.delete(code);
+                        card.classList.toggle('selected', selChk.checked);
+                        syncBulkUi();
+                    });
+
+                    const delBtn = document.createElement('button');
+                    delBtn.type = 'button';
+                    delBtn.className = 'saved-del-btn';
+                    delBtn.textContent = 'Delete';
+                    delBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        withBtnSpinner(delBtn, '', async () => { await deleteCodes([code]); })();
+                    });
+
+                    rightGroup.appendChild(selToggle);
+                    rightGroup.appendChild(delBtn);
+
+                    topRow.appendChild(leftGroup);
+                    topRow.appendChild(rightGroup);
+
+                    const s1 = document.createElement('div');
+                    s1.className = 'saved-sub';
+                    s1.textContent = `${games.length} games · ${totalOdds.toFixed(2)}x odds · Expires ${formatTime(expiryKey)}`;
+                    const s2 = document.createElement('div');
+                    s2.className = 'saved-sub';
+                    s2.textContent = games.slice(0, 3).map((g) => g.game.statement).join(' • ');
+
+                    card.appendChild(topRow);
+                    card.appendChild(s1);
+                    card.appendChild(s2);
+                    card.addEventListener('click', () => { renderActiveSlip(subArray, true); });
+                    card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); renderActiveSlip(subArray, true); } });
+                    list.appendChild(card);
+
+                    if (!dotStateByCode.has(code)) {
+                        evaluateSavedSlipDot(games).then((tone) => {
+                            dotStateByCode.set(code, tone);
+                            if (dot.isConnected) dot.className = 'status-dot ' + tone;
+                        });
+                    }
+                });
+                syncBulkUi();
+            };
+
+            if (selectAllInput) {
+                selectAllInput.addEventListener('change', () => {
+                    const visibleCodes = Array.from(list.querySelectorAll('.saved-card')).map((el) => el.dataset.code).filter(Boolean);
+                    if (selectAllInput.checked) visibleCodes.forEach((c) => selectedCodes.add(c));
+                    else visibleCodes.forEach((c) => selectedCodes.delete(c));
+                    renderCards(filterInput.value);
+                });
+            }
+
+            renderCards();
+            filterInput.addEventListener('input', () => renderCards(filterInput.value));
+            setAnalyst(`Loaded ${entries.length} saved slip(s).`, 'info');
+        } catch (err) {
+            console.error(err);
+            resultEl.innerHTML = '<div class="alert-banner error">Could not load saved slips. Check your connection and try again.</div>';
+        }
+    }
+
+    if (savedDrawerBtn) {
+        savedDrawerBtn.addEventListener('click', withBtnSpinner(savedDrawerBtn, '', openSavedSlipsView));
+    }
+
+    // --- Feed Fetchers & Scanner Loop ---
+    let isIdle = true;
+    let stopRequested = false;
+    let runDay = null;
+    let totalGames = 0;
+    let scanFinished = 0;
+    let bookedCount = 0;
+    let statusNote = '';
+    let dataKing = {};
+    let visited = [];
+    let saveGame = [];
+    let pickConfidence = {};
+    let scannedGames = 0;
+    let wantedGames = 0;
+    let amountOfBooking = 0;
+    let times = 0;
+    let trimmed = false;
+    let scanActive = false;
+    let retryingGames = 0;
+    let progressShown = false;
+
+    const randomWindowSize = () => MIN_CONCURRENT_SCANS + Math.floor(Math.random() * (MAX_CONCURRENT_SCANS - MIN_CONCURRENT_SCANS + 1));
+
+    function renderScanProgress() {
+        if (!progressShown) {
+            resultEl.innerHTML = '<div id="status"><div class="progress-track"><div id="progress-bar"></div></div><p id="report"></p></div>';
+            progressShown = true;
+        }
+        const bar = document.getElementById('progress-bar');
+        const report = document.getElementById('report');
+        if (!bar || !report) return;
+        const budget = Math.max(1, Math.min(Number(amountOfBooking), totalGames || Number(amountOfBooking)));
+        const pickGoal = Math.max(1, Math.ceil(wantedGames * PICK_GOAL_MULTIPLIER));
+        const frac = Math.min(1, Math.max(scanFinished / budget, Object.keys(dataKing).length / pickGoal));
+        bar.style.width = `${Math.round(frac * 100)}%`;
+        report.textContent = `Available: ${totalGames || '...'} · Scanned: ${scanFinished} · Picks Found: ${Object.keys(dataKing).length} · Booked: ${bookedCount}` + (statusNote ? ` · ${statusNote}` : '');
+    }
+
+    function resetScannerState() {
+        Object.keys(dataKing).forEach((k) => delete dataKing[k]);
+        visited = [];
+        saveGame = [];
+        scanBtn.textContent = 'Scan & Book';
+        clearBtn.textContent = 'Clear';
+        isIdle = true;
+        state.isScanning = false;
+        progressShown = false;
+        bookedCount = 0;
+        times = 0;
+        setLivePill(false, 'Standby');
+    }
+
+    clearBtn.addEventListener('click', () => {
+        if (isIdle) {
+            liveScoreRun++;
+            state.slip = null;
+            if (slipSummaryBar) slipSummaryBar.style.display = 'none';
+            resultEl.innerHTML = '<div class="empty-hero"><span class="empty-badge">POISSON + FORM + H2H MODEL</span><h2>No active slip loaded</h2><p>Run a new scan on the left to evaluate upcoming fixtures, or open <strong>Saved</strong> to track live scores on previously booked slips.</p></div>';
+            updateFilterCountsAndSummary();
+            setAnalyst('Console cleared. Ready for a new scan.', 'info');
+        } else {
+            stopRequested = true;
+            clearBtn.textContent = 'Stopping...';
+            setAnalyst('Stopping scan after current batch finishes...', 'warn');
+        }
+    });
+
+
+    async function fetchFeedText(url, label) {
+        let lastError = null;
+        for (let attempt = 1; attempt <= FEED_FETCH_ATTEMPTS; attempt++) {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 15000);
+            try {
+                const response = await fetch(url, { method: 'GET', headers: FEED_HEADERS, signal: controller.signal });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const text = await response.text();
+                statusNote = '';
+                return text;
+            } catch (err) {
+                lastError = err;
+                if (stopRequested || attempt === FEED_FETCH_ATTEMPTS) break;
+                statusNote = `Retrying ${label} (${attempt + 1}/${FEED_FETCH_ATTEMPTS})...`;
+                renderScanProgress();
+                await delay(FEED_RETRY_DELAY_MS);
+            } finally {
+                clearTimeout(timeoutId);
+            }
+        }
+        statusNote = '';
+        throw lastError;
+    }
+
+    async function fetchMatchMeta(key) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), MATCHDATA_TIMEOUT_MS);
+        try {
+            const response = await fetch(`${FEED_BASE}/matchdata.php?id=${encodeURIComponent(key)}`, { signal: controller.signal });
+            if (!response.ok) return null;
+            const data = await response.json();
+            return data && data.ok ? data : null;
+        } catch (_) {
+            return null;
+        } finally {
+            clearTimeout(timeoutId);
+        }
+    }
+
+    async function sortGame(key) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 15000);
+        const url = `${FEED_BASE}/loadteam.php?50&x&feed&df_hh_4_${key}`;
+        const metaPromise = fetchMatchMeta(key);
+        try {
+            const response = await fetch(url, { method: 'GET', headers: FEED_HEADERS, signal: controller.signal });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const matches = await response.text();
+            const lines = matches.replace(/¬/g, '÷').split('÷');
+
+            const wordCount = [];
+            let counts = 0;
+            lines.forEach((line) => {
+                if (line.includes('Last matches:') && counts < 3) {
+                    counts += 1;
+                    wordCount.push(line.replace('Last matches: ', ''));
+                }
+            });
+
+            const hometeams = [], awayteams = [], homescores = [], awayscores = [], gameDate = [];
+            const dateLimit = new Date('2023-01-01').getTime() / 1000;
+            let count = 0;
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i];
+                if (line.includes('Last matches')) {
+                    count += 1;
+                } else if (line.match(/(\d+):(\d+)/) && count <= 2) {
+                    const [, homeScore, awayScore] = line.match(/(\d+):(\d+)/);
+                    const awayTeam = lines[i - 4] || '';
+                    const homeTeam = lines[i - 12] || '';
+                    const dTime = lines[i - 34] || '';
+                    const dTime2 = lines[i + 16] || '';
+                    const time100 = dTime.length === 10 ? dTime : (dTime2.length === 10 ? dTime2 : null);
+                    if (time100 > dateLimit && !/\b\w*\.png\w*\b/.test(homeTeam) && !/\b\w*\.png\w*\b/.test(awayTeam)) {
+                        hometeams.push(homeTeam);
+                        awayteams.push(awayTeam);
+                        homescores.push(homeScore);
+                        awayscores.push(awayScore);
+                        gameDate.push(time100);
+                    }
+                }
+            }
+
+            const meta = await metaPromise;
+            return {
+                names: { team1name: wordCount[0] || null, team2name: wordCount[1] || null },
+                hometeams, awayteams, homescores, awayscores, gameDate,
+                meta
+            };
+        } finally {
+            clearTimeout(timeoutId);
+        }
+    }
+
+    async function fetchGameWithRetry(key) {
+        const cached = matchDataCache.get(key);
+        if (cached && (Date.now() - cached.ts) < MATCH_CACHE_TTL_MS) {
+            return cached.data;
+        }
+        let counted = false;
+        const leave = () => {
+            if (counted) retryingGames--;
+            counted = false;
+            if (scanActive) statusNote = retryingGames > 0 ? `Retrying ${retryingGames} game(s)...` : '';
+        };
+        for (let attempt = 1; attempt <= MATCH_FETCH_ATTEMPTS; attempt++) {
+            try {
+                const gameData = await sortGame(key);
+                leave();
+                if (gameData) matchDataCache.set(key, { data: gameData, ts: Date.now() });
+                return gameData;
+            } catch (err) {
+                if (stopRequested || !scanActive || attempt === MATCH_FETCH_ATTEMPTS) break;
+                if (!counted) { counted = true; retryingGames++; }
+                leave();
+                renderScanProgress();
+                await delay(MATCH_RETRY_DELAY_MS);
+            }
+        }
+        leave();
+        return null;
+    }
+
+    function getGames(game, date, keepRun) {
+        return new Promise((resolve, reject) => {
+            const dateMapping = { today: 0, tomorrow: 1, 'next-tomorrow': 2 };
+            const gameMapping = {
+                football: 1, tennis: 2, basketball: 3, icehockey: 4, americanfootball: 5,
+                baseball: 6, handball: 7, volleyball: 12, darts: 14, boxing: 16,
+                badminton: 21, tabletennis: 25, mma: 28
+            };
+            if ((typeof date === 'number' || Object.prototype.hasOwnProperty.call(dateMapping, date)) && Object.prototype.hasOwnProperty.call(gameMapping, game)) {
+                const dateIndex = typeof date === 'number' ? date : dateMapping[date];
+                const gameIndex = gameMapping[game];
+                const url = `${FEED_BASE}/livescore.php?50&x&feed&f_${gameIndex}_${dateIndex}_${FEED_UTC_OFFSET_HOURS}_en_4`;
+                fetchFeedText(url, 'game list').then((matches) => {
+                    const lines = matches.replace(/÷/g, '<br>').split('<br>');
+                    const leagues = {};
+                    const currentTime = Math.floor(Date.now() / 1000);
+                    let codes1, league;
+                    lines.forEach((line) => {
+                        const codes1Match = line.match(/(\w+)¬AD(?!\w)/);
+                        if (codes1Match) {
+                            codes1 = codes1Match[1];
+                        } else if (line.match(/^(.*?¬ZEE.*)$/)) {
+                            league = line.replace(/¬ZEE/g, '');
+                        } else {
+                            const timeMatch = line.match(/(\w+)¬ADE(?!\w)/);
+                            if (timeMatch) {
+                                const codes2 = timeMatch[1];
+                                if (currentTime < Number(codes2)) {
+                                    if (!leagues[codes1]) leagues[codes1] = {};
+                                    leagues[codes1][codes2] = league;
+                                }
+                            }
+                        }
+                    });
+                    const filtered = {};
+                    for (const k in leagues) {
+                        if (Object.keys(leagues[k]).length > 0) filtered[k] = leagues[k];
+                    }
+                    const shuffled = {};
+                    Object.keys(filtered).sort(() => Math.random() - 0.5).forEach((k) => { shuffled[k] = filtered[k]; });
+                    const json = JSON.stringify(shuffled);
+                    if (json !== '{}') {
+                        resolve(json);
+                    } else {
+                        if (keepRun) { resolve('NO GAMES AVAILABLE FOR SPECIFIED DATE'); return; }
+                        resetScannerState();
+                        resultEl.innerHTML = '<div class="alert-banner error">No upcoming games available for the selected sport and day.</div>';
+                        setAnalyst('No upcoming fixtures left on that day. Try Tomorrow or another sport.', 'warn');
+                        resolve('NO GAMES AVAILABLE FOR SPECIFIED DATE');
+                    }
+                }).catch((err) => {
+                    resetScannerState();
+                    resultEl.innerHTML = `<div class="alert-banner error">Feed error: ${err.message}</div>`;
+                    setAnalyst('Could not reach the match feed. Try again in a moment.', 'danger');
+                    reject(err);
+                });
+            } else {
+                reject(new Error('Invalid game or date'));
+            }
+        });
+    }
+
+
+    // --- Main Scan & Booking Orchestrator ---
+    scanBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (!isIdle) return;
+        totalGames = 0;
+        isIdle = false;
+        state.isScanning = true;
+        stopRequested = false;
+        clearBtn.textContent = 'Stop';
+        scanBtn.innerHTML = '<span class="spinner-inline"></span> Scanning...';
+        setLivePill(true, 'Scanning');
+        setAnalyst(`Scanning ${selSport.options[selSport.selectedIndex].text} fixtures (${selDay.options[selDay.selectedIndex].text})...`, 'speaking');
+        logEvent(`Started scan: ${selSport.value} · ${selDay.value} · strictness ${selStrictness.value}`, 'info');
+        analyse(false, 0);
+    });
+
+    function analyse(selEle, timer) {
+        if (selEle === false) {
+            wantedGames = Number(selSlipSize.value);
+            amountOfBooking = Math.ceil(wantedGames * SCAN_MULTIPLIER);
+            scannedGames = 0;
+            scanFinished = 0;
+            retryingGames = 0;
+            trimmed = false;
+            pickConfidence = {};
+        } else {
+            amountOfBooking = selEle;
+        }
+
+        const gameTime = selDay.value;
+        const gameType = selSport.value;
+        const feedDay = (seconds) => Math.floor((seconds + FEED_UTC_OFFSET_HOURS * 3600) / 86400);
+        const dayOffsets = { today: 0, tomorrow: 1, 'next-tomorrow': 2 };
+        const knownDay = Object.prototype.hasOwnProperty.call(dayOffsets, gameTime);
+        if (knownDay && (selEle === false || runDay === null)) {
+            runDay = feedDay(Date.now() / 1000) + dayOffsets[gameTime];
+        }
+
+        times = timer;
+        let book = false;
+        const bypass = false;
+        let amountOfBooking2;
+        renderScanProgress();
+
+        function failRun(message, tone = 'danger') {
+            book = true;
+            resetScannerState();
+            resultEl.innerHTML = `<div class="alert-banner error">${message}</div>`;
+            statusNote = '';
+            setAnalyst(message, tone);
+            logEvent(message, 'bad');
+        }
+
+        function bookNow() {
+            times += 1;
+            renderScanProgress();
+            setTimeout(() => {
+                let bookingAttempts = 0;
+                let bookingSucceeded = false;
+
+                function scheduleRebook() {
+                    if (stopRequested) return false;
+                    bookingAttempts++;
+                    statusNote = `Rebooking attempt ${bookingAttempts}...`;
+                    renderScanProgress();
+                    setTimeout(sendBooking, REBOOK_DELAY_MS);
+                    return true;
+                }
+
+                function sendBooking() {
+                    if (stopRequested && bookingAttempts > 0) {
+                        failRun('Booking stopped by user.', 'warn');
+                        return;
+                    }
+                    $.ajax({
+                        url: BOOKING_URL,
+                        xhrFields: { withCredentials: false },
+                        crossOrigin: true,
+                        data: JSON.stringify({ data: dataKing, game: gameType, setOdd: selOdds.value }),
+                        type: 'POST',
+                        contentType: 'application/json',
+                        timeout: 18000,
+                        success: async function (responses) {
+                            statusNote = '';
+                            try {
+                                const message = responses.message;
+                                const innerMsg = responses.innerMsg;
+                                if (message === 'Success' || innerMsg === 'Invalid' || (innerMsg === 'selections can not be null or empty' && amountOfBooking2 !== amountOfBooking)) {
+                                    const total = responses.count;
+                                    const gamesBooked = responses.gamesBooked;
+                                    const debug = responses.debug || [];
+                                    bookedCount = total;
+
+                                    Object.keys(dataKing).forEach((key) => {
+                                        if (!debug.includes(dataKing[key].key)) delete dataKing[key];
+                                    });
+
+                                    if (!trimmed && total > wantedGames) {
+                                        trimmed = true;
+                                        bookedCount = 0;
+                                        Object.keys(dataKing)
+                                            .sort((a, b) => (pickConfidence[dataKing[b].key] || 0) - (pickConfidence[dataKing[a].key] || 0))
+                                            .slice(wantedGames)
+                                            .forEach((gk) => delete dataKing[gk]);
+                                        statusNote = `Keeping top ${wantedGames} highest-edge picks...`;
+                                        bookNow();
+                                        return;
+                                    }
+
+                                    if (total < wantedGames && !book && !bypass && !stopRequested && scannedGames < totalGames) {
+                                        trimmed = false;
+                                        const additionalScans = Math.ceil((wantedGames - total) * SCAN_MULTIPLIER);
+                                        analyse(scannedGames + additionalScans, scannedGames);
+                                        return;
+                                    } else if (responses.count === 0 && !bypass) {
+                                        failRun('No qualifying games could be booked on Sportybet. Try lowering strictness or raising the odds cap.', 'warn');
+                                        return;
+                                    }
+
+                                    renderScanProgress();
+                                    const shareCode = responses.data && responses.data.shareCode !== undefined ? responses.data.shareCode : null;
+                                    saveGame.push({ odds: gamesBooked });
+                                    saveGame.push(shareCode);
+                                    bookingSucceeded = true;
+
+                                    const snapshot = [...saveGame];
+                                    await renderActiveSlip(snapshot, false);
+                                    if (typeof onSlipBookedSporty === 'function') {
+                                        onSlipBookedSporty(shareCode, snapshot, Number(responses.totalOdds || 0));
+                                    }
+                                    playChime('win');
+                                    logEvent(`Booked slip ${shareCode || ''} (${total} games, ${responses.totalOdds || ''}x odds)`, 'goal');
+                                    setAnalyst(`Booked ${total} games on Sportybet (Code: ${shareCode || 'N/A'}, Total Odds: ${responses.totalOdds || ''}). Live tracker active.`, 'speaking');
+
+                                    manageGame('save', snapshot).then((saved) => {
+                                        if (saved === false) {
+                                            showToast('Save Warning', 'Slip booked, but cloud backup failed.', 'warn');
+                                        }
+                                    }).catch((err) => {
+                                        console.error(err);
+                                        showToast('Save Warning', 'Slip booked, but cloud backup failed.', 'warn');
+                                    });
+
+                                    setTimeout(() => {
+                                        saveGame = [];
+                                        Object.keys(dataKing).forEach((k) => delete dataKing[k]);
+                                        visited = [];
+                                    }, 5000);
+
+                                    scanBtn.textContent = 'Scan & Book';
+                                    clearBtn.textContent = 'Clear';
+                                    isIdle = true;
+                                    state.isScanning = false;
+                                    progressShown = false;
+                                    bookedCount = 0;
+                                    times = 0;
+                                } else {
+                                    if (scheduleRebook()) return;
+                                    failRun('Unable to get booking code from Sportybet.');
+                                }
+                            } catch (err) {
+                                console.error(err);
+                                if (bookingSucceeded) failRun('Booking code was created but could not be displayed.');
+                                else if (!scheduleRebook()) failRun('Unable to get booking code.');
+                            }
+                        },
+                        error: function () {
+                            if (scheduleRebook()) return;
+                            failRun('Booking request failed. Check network and try again.');
+                        }
+                    });
+                }
+                sendBooking();
+            }, 1);
+        }
+
+        async function runScanPipeline() {
+            const rawResponse = await getGames(gameType, knownDay ? runDay - feedDay(Date.now() / 1000) : gameTime, selEle !== false);
+            if (typeof rawResponse === 'string' && rawResponse.startsWith('NO GAMES')) {
+                if (selEle !== false && Object.keys(dataKing).length > 0) {
+                    statusNote = 'No more fixtures on selected day — booking picks already found...';
+                    book = true;
+                    times = amountOfBooking;
+                    bookNow();
+                }
+                return;
+            }
+            const response = Object.entries(JSON.parse(rawResponse));
+            totalGames = response.length;
+
+            if (amountOfBooking > response.length) {
+                amountOfBooking2 = amountOfBooking;
+                amountOfBooking = response.length;
+            }
+
+            const launched = [];
+            let commitIndex = 0;
+            let nextToLaunch = 0;
+            let inFlight = 0;
+            let windowSize = randomWindowSize();
+            let finished = false;
+            const pickGoal = Math.ceil(wantedGames * PICK_GOAL_MULTIPLIER);
+
+            function hasMoreToLaunch() {
+                while (nextToLaunch < response.length && visited.includes(response[nextToLaunch][0])) nextToLaunch++;
+                return nextToLaunch < response.length;
+            }
+
+            function finish(note = '') {
+                if (finished) return;
+                finished = true;
+                scanActive = false;
+                if (launched.length === commitIndex && !hasMoreToLaunch()) book = true;
+                statusNote = note || (book && Object.keys(dataKing).length < wantedGames ? 'All fixtures scanned — booking picks found...' : 'Booking selections...');
+                bookNow();
+            }
+
+            function launchNext() {
+                const [key, value] = response[nextToLaunch++];
+                const entry = { key, time: Object.keys(value)[0], league: Object.values(value)[0], done: false, niceJson: null };
+                launched.push(entry);
+                inFlight++;
+                scanGame(entry);
+            }
+
+            async function scanGame(entry) {
+                try {
+                    if (Number(entry.time) > Date.now() / 1000) entry.niceJson = await fetchGameWithRetry(entry.key);
+                } catch (err) {
+                    console.error(`Skipped game ${entry.key}:`, err);
+                }
+                entry.done = true;
+                inFlight--;
+                if (finished) return;
+                scanFinished++;
+                windowSize = randomWindowSize();
+                advance();
+            }
+
+            function commitGame(entry) {
+                const { key, time, league, niceJson } = entry;
+                if (niceJson === null || Number(time) <= Date.now() / 1000) return;
+                const calculatedJson = predict(niceJson, gameType, selMethod ? selMethod.value : DEFAULT_METHOD, Number(time));
+                const predictedOutcome = outcomes(calculatedJson, niceJson);
+                if (predictedOutcome.result === null) return;
+
+                const homeT = niceJson.names.team1name;
+                const awayT = niceJson.names.team2name;
+                let outcome = null;
+                let statement = null;
+                switch (gameType) {
+                    case 'football':
+                    case 'icehockey':
+                    case 'handball':
+                        if (selMarket.value === 'draw') {
+                            outcome = 'Draw';
+                            statement = `${homeT} to draw ${awayT}`;
+                        } else if (selMarket.value === 'winner') {
+                            if (predictedOutcome.market === 'double') {
+                                outcome = predictedOutcome.result ? 'Home or Draw' : 'Draw or Away';
+                                statement = outcome === 'Home or Draw' ? `${homeT} to win or draw ${awayT}` : `${awayT} to win or draw ${homeT}`;
+                            } else {
+                                outcome = predictedOutcome.result ? 'Home' : 'Away';
+                                statement = outcome === 'Home' ? `${homeT} to win ${awayT}` : `${awayT} to win ${homeT}`;
+                            }
+                        } else if (selMarket.value === 'double_chance') {
+                            outcome = predictedOutcome.result ? 'Home or Draw' : 'Draw or Away';
+                            statement = outcome === 'Home or Draw' ? `${homeT} to win or draw ${awayT}` : `${awayT} to win or draw ${homeT}`;
+                        }
+                        break;
+                    default:
+                        outcome = predictedOutcome.result ? 'Home' : 'Away';
+                        statement = outcome === 'Home' ? `${homeT} to win ${awayT}` : `${awayT} to win ${homeT}`;
+                        break;
+                }
+                const formattedTime = new Date(Number(time) * 1000).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+                dataKing['NO' + times] = {
+                    key,
+                    home: homeT,
+                    away: awayT,
+                    time: formattedTime,
+                    outcome,
+                    gameNo: times + 1
+                };
+                const prob = pickProbability(calculatedJson.probabilities, predictedOutcome);
+                pickConfidence[key] = prob;
+                saveGame.push({
+                    game: { num: times + 1, key, time, league, statement },
+                    log: predictedOutcome
+                });
+                logEvent(`Pick #${Object.keys(dataKing).length}: ${statement} (${Math.round(prob * 100)}%)`, 'goal');
+            }
+
+            function advance() {
+                if (finished) return;
+                try {
+                    while (commitIndex < launched.length && launched[commitIndex].done) {
+                        const entry = launched[commitIndex++];
+                        try { commitGame(entry); } catch (err) { console.error(`Skipped game ${entry.key}:`, err); }
+                        visited.push(entry.key);
+                        times += 1;
+                        scannedGames += 1;
+                        if (Object.keys(dataKing).length >= pickGoal) { finish(); return; }
+                    }
+                    if (times >= amountOfBooking) { finish(); return; }
+                    if (stopRequested) {
+                        if (launched.length === commitIndex) finish();
+                        return;
+                    }
+                    while (inFlight < windowSize && times + (launched.length - commitIndex) < amountOfBooking && hasMoreToLaunch()) {
+                        launchNext();
+                    }
+                    renderScanProgress();
+                    if (launched.length === commitIndex && !hasMoreToLaunch()) finish();
+                } catch (err) {
+                    console.error(err);
+                    finished = true;
+                    scanActive = false;
+                    failRun('The scan stopped unexpectedly. Please try again.');
+                }
+            }
+
+            scanActive = true;
+            advance();
+        }
+
+        runScanPipeline().catch((err) => console.error(err));
+    }
+
+    // --- Initial Boot ---
+    refreshSavedCount(true);
+    logEvent('App ready — prediction engine loaded.', 'info');
+
+    // --- Search, Highlight & Keyboard Navigation ---
+    let currentMatchIdx = 0;
+    const forbiddenWords = ['b', 'br', 'span', 'r', ' '];
+
+    function clearHighlights() {
+        resultEl.querySelectorAll('.highlight').forEach((span) => {
+            const textNode = document.createTextNode(span.textContent);
+            span.parentNode.replaceChild(textNode, span);
+        });
+        if (countEl) countEl.textContent = '';
+    }
+
+    function highlightTextNodes(root, regex) {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+        const nodes = [];
+        let n;
+        while ((n = walker.nextNode())) {
+            if (!n.parentElement || n.parentElement.closest('script, style, button')) continue;
+            if (regex.test(n.nodeValue)) nodes.push(n);
+            regex.lastIndex = 0;
+        }
+        const created = [];
+        nodes.forEach((textNode) => {
+            const val = textNode.nodeValue;
+            let lastIndex = 0;
+            let match;
+            regex.lastIndex = 0;
+            const frag = document.createDocumentFragment();
+            while ((match = regex.exec(val)) !== null) {
+                if (match[0].length === 0) break;
+                if (match.index > lastIndex) {
+                    frag.appendChild(document.createTextNode(val.slice(lastIndex, match.index)));
+                }
+                const mark = document.createElement('span');
+                mark.className = 'highlight';
+                mark.textContent = match[0];
+                frag.appendChild(mark);
+                created.push(mark);
+                lastIndex = match.index + match[0].length;
+            }
+            if (lastIndex < val.length) {
+                frag.appendChild(document.createTextNode(val.slice(lastIndex)));
+            }
+            textNode.parentNode.replaceChild(frag, textNode);
+        });
+        return created;
+    }
+
+    function jumpToHighlight(idx) {
+        const marks = Array.from(resultEl.querySelectorAll('.highlight'));
+        if (!marks.length) {
+            if (countEl) countEl.textContent = '';
+            return;
+        }
+        currentMatchIdx = ((idx % marks.length) + marks.length) % marks.length;
+        marks.forEach((m, i) => { m.style.outline = i === currentMatchIdx ? '2px solid #fff' : 'none'; });
+        if (countEl) countEl.textContent = `${currentMatchIdx + 1}/${marks.length}`;
+        marks[currentMatchIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function searchAndScroll() {
+        clearHighlights();
+        const q = (searchText.value || '').trim();
+        state.searchQuery = q;
+        applyCardFilters();
+        if (!q || forbiddenWords.includes(q.toLowerCase())) return;
+        const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const marks = highlightTextNodes(resultEl, new RegExp(escaped, 'gi'));
+        if (marks.length) jumpToHighlight(0);
+    }
+
+    let searchTimer = null;
+    searchText.addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(searchAndScroll, 80);
+    });
+    searchBtn.addEventListener('click', searchAndScroll);
+    nextBtn.addEventListener('click', () => jumpToHighlight(currentMatchIdx + 1));
+    prevBtn.addEventListener('click', () => jumpToHighlight(currentMatchIdx - 1));
+
+    document.addEventListener('keydown', (event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+            event.preventDefault();
+            searchText.focus();
+            searchText.select();
+            return;
+        }
+        if (document.activeElement === searchText && searchText.value.trim() !== '') {
+            if (event.key === 'ArrowDown') { event.preventDefault(); jumpToHighlight(currentMatchIdx + 1); }
+            else if (event.key === 'ArrowUp') { event.preventDefault(); jumpToHighlight(currentMatchIdx - 1); }
+        }
+    });
+
+    // --- Time Formatting & Live Feed Parsing ---
+    function formatTime(timestamp) {
+        let isoString = false;
+        if (!/^\d{10}$/.test(String(timestamp))) {
+            isoString = true;
+            const tempDate = new Date(timestamp);
+            tempDate.setDate(tempDate.getDate() + 1);
+            timestamp = Math.floor(tempDate.getTime() / 1000);
+        }
+        const currentTimestamp = Math.floor(Date.now() / 1000);
+        const currentDateTime = new Date(currentTimestamp * 1000);
+        const nextDateTime = new Date(Number(timestamp) * 1000);
+        const currentDate = currentDateTime.toISOString().split('T')[0];
+        const nextDate = nextDateTime.toISOString().split('T')[0];
+        const timeOptions = { hour: '2-digit', minute: '2-digit' };
+        if (currentDate === nextDate) {
+            return `Today : ${nextDateTime.toLocaleTimeString(undefined, timeOptions)}`;
+        }
+        const dayOptions = isoString
+            ? { weekday: 'short', month: 'short', day: 'numeric' }
+            : { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' };
+        return `${nextDateTime.toLocaleDateString(undefined, dayOptions)}: ${nextDateTime.toLocaleTimeString(undefined, timeOptions)}`;
+    }
+
+    function parseLiveLine(words) {
+        const values = {
+            currenttime: null,
+            starttime: null,
+            home: null,
+            away: null,
+            live: false,
+            statusNote: ''
+        };
+        for (let i = 0; i < words.length; i++) {
+            const tag = words[i];
+            const val = words[i + 1];
+            if (tag === 'DD') values.currenttime = Number(val);
+            else if (tag === 'DC') values.starttime = Number(val);
+            else if (tag === 'DG') values.home = val !== '' && val !== undefined ? Number(val) : null;
+            else if (tag === 'DH') values.away = val !== '' && val !== undefined ? Number(val) : null;
+            else if (tag === 'DI' && val !== '-1' && val !== undefined) values.live = true;
+            else if (tag === 'DM' && val) values.statusNote = val;
+        }
+        return values;
+    }
+
+
+    // ==========================================================================
+    // SportyBet Nigeria Account, Balance Recommender & Auto/Manual Betting
+    // ==========================================================================
+    const SPORTY_STORAGE_KEY = 'sportybet_v4_prefs';
+    const sportyState = {
+        sessionId: '',
+        phone: '',
+        password: '',
+        nickname: '',
+        connected: false,
+        balanceNgn: null,
+        coinsNgn: 0,
+        autoBet: false,
+        betType: 'accumulator',
+        stakeNgn: 100,
+        preset: 'custom',
+        remember: true,
+        pendingAutoBet: false,
+        lastBookedCode: '',
+        lastBookedOdds: 0,
+        lastSelectionsCount: 0
+    };
+
+    const elSportyToggleBtn = document.getElementById('sportyPanelToggleBtn');
+    const elSportyBody = document.getElementById('sportySettingsBody');
+    const elBalDisplay = document.getElementById('sportyBalDisplay');
+    const elRefreshBalBtn = document.getElementById('refreshBalBtn');
+    const elPatternAdvice = document.getElementById('sportyPatternAdvice');
+    const elAuthFields = document.getElementById('sbAuthFields');
+    const elAuthActionRow = document.getElementById('sbAuthActionRow');
+    const elPhoneInput = document.getElementById('sbPhoneInput');
+    const elPassInput = document.getElementById('sbPassInput');
+    const elRememberCheck = document.getElementById('sbRememberCheck');
+    const elLoginBtn = document.getElementById('sbLoginBtn');
+    const elLogoutBtn = document.getElementById('sbLogoutBtn');
+    const elAutoToggle = document.getElementById('sbAutoToggle');
+    const elModeHint = document.getElementById('sbModeHint');
+    const elBetType = document.getElementById('sbBetType');
+    const elStakeInput = document.getElementById('sbStakeInput');
+    const elRolloverPreset = document.getElementById('sbRolloverPreset');
+    const elRolloverStatus = document.getElementById('sbRolloverStatus');
+    const elQuickRunBtn = document.getElementById('sbQuickRunBtn');
+    const elManualApproveBar = document.getElementById('manualApproveBar');
+
+    const ROLLOVER_PRESETS = {
+        rollover_2g: { label: '2-Game Safe Rollover', count: '2', strictness: '3', maxOdds: '1.5', market: 'double_chance', betType: 'accumulator', hint: 'Targets 2 high-safety picks (~1.8–2.5x total odds) for steady step-by-step compounding.' },
+        rollover_3odds: { label: '~3.00 Odds Rollover', count: '3', strictness: '3', maxOdds: '1.5', market: 'winner', betType: 'accumulator', hint: 'Selects 3 strict picks aiming around ~3.00 total accumulator odds.' },
+        daily_builder: { label: '5-Game Daily Builder', count: '5', strictness: '3', maxOdds: '1.5', market: 'winner', betType: 'accumulator', hint: '5 high-confidence picks under 1.50 odds each.' },
+        singles_value: { label: 'High-Confidence Singles', count: '3', strictness: '3', maxOdds: '2.2', market: 'winner', betType: 'single', hint: 'Places 3 separate single bets so 2/3 wins still protects bankroll.' }
+    };
+
+    function formatNgn(val) {
+        if (!Number.isFinite(val)) return '₦0.00';
+        return '₦' + val.toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function getSportyApiBase() {
+        if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+            return window.location.origin + '/api/sporty';
+        }
+        return 'http://localhost:3030/api/sporty';
+    }
+
+    async function sportyBridgeCall(route, payload = null) {
+        const url = getSportyApiBase() + route;
+        const headers = { 'Content-Type': 'application/json' };
+        if (sportyState.sessionId) headers['X-Sporty-Session'] = sportyState.sessionId;
+        const opts = payload !== null
+            ? { method: 'POST', headers, body: JSON.stringify(payload) }
+            : { method: 'GET', headers };
+        const res = await fetch(url, opts);
+        return await res.json();
+    }
+
+    function saveSportyPrefs() {
+        try {
+            const toSave = {
+                sessionId: sportyState.sessionId,
+                phone: sportyState.remember ? sportyState.phone : '',
+                password: sportyState.remember ? btoa(unescape(encodeURIComponent(sportyState.password || ''))) : '',
+                nickname: sportyState.nickname,
+                autoBet: sportyState.autoBet,
+                betType: sportyState.betType,
+                stakeNgn: sportyState.stakeNgn,
+                preset: sportyState.preset,
+                remember: sportyState.remember
+            };
+            localStorage.setItem(SPORTY_STORAGE_KEY, JSON.stringify(toSave));
+        } catch (_) {}
+    }
+
+    function loadSportyPrefs() {
+        try {
+            const raw = localStorage.getItem(SPORTY_STORAGE_KEY);
+            if (!raw) return;
+            const d = JSON.parse(raw);
+            sportyState.sessionId = d.sessionId || '';
+            sportyState.phone = d.phone || '';
+            sportyState.password = d.password ? decodeURIComponent(escape(atob(d.password))) : '';
+            sportyState.nickname = d.nickname || '';
+            sportyState.autoBet = Boolean(d.autoBet);
+            sportyState.betType = d.betType === 'single' ? 'single' : 'accumulator';
+            sportyState.stakeNgn = Math.max(10, Number(d.stakeNgn || 100));
+            sportyState.preset = d.preset || 'custom';
+            sportyState.remember = d.remember !== false;
+        } catch (_) {}
+    }
+
+
+    function recommendBetPattern(balanceNgn) {
+        if (!Number.isFinite(balanceNgn) || balanceNgn <= 0) {
+            return 'Deposit at least ₦100 on SportyBet to start a 2-game safe rollover or flat singles.';
+        }
+        if (balanceNgn < 200) {
+            const stake = Math.max(10, Math.floor(balanceNgn * 0.5));
+            return `Recommended: 2-Game Safe Rollover at ₦${stake} stake (~50% bankroll) to build your balance safely.`;
+        }
+        if (balanceNgn < 1000) {
+            const unit = Math.max(50, Math.floor((balanceNgn * 0.25) / 10) * 10);
+            return `Recommended: 2-Game Safe Rollover at ₦${unit} per step (25% unit) or ~3.00 Odds Rollover at ₦${Math.max(50, Math.floor((balanceNgn * 0.2) / 10) * 10)}.`;
+        }
+        if (balanceNgn < 5000) {
+            const accStake = Math.floor((balanceNgn * 0.15) / 50) * 50;
+            const singleStake = Math.floor((balanceNgn * 0.1) / 50) * 50;
+            return `Recommended: ~3.00 Odds Accumulator at ₦${accStake} (15% unit) or 3 High-Confidence Singles at ₦${singleStake} each.`;
+        }
+        const accStake = Math.floor((balanceNgn * 0.1) / 100) * 100;
+        const singleStake = Math.floor((balanceNgn * 0.08) / 100) * 100;
+        return `Recommended: Split bankroll — ₦${accStake} on a 3–5 game Accumulator + ₦${singleStake} per Single on top strict picks.`;
+    }
+
+    function updateSportyWalletUI() {
+        if (sportyState.connected && Number.isFinite(sportyState.balanceNgn)) {
+            const balStr = formatNgn(sportyState.balanceNgn);
+            if (elBalDisplay) elBalDisplay.textContent = balStr + (sportyState.nickname ? ` (${sportyState.nickname})` : '');
+            if (elRefreshBalBtn) elRefreshBalBtn.style.display = '';
+            if (elAuthFields) elAuthFields.style.display = 'none';
+            if (elLoginBtn) elLoginBtn.style.display = 'none';
+            if (elLogoutBtn) elLogoutBtn.style.display = '';
+            if (elAuthActionRow) elAuthActionRow.classList.add('single-action');
+            if (elPatternAdvice) elPatternAdvice.textContent = recommendBetPattern(sportyState.balanceNgn);
+        } else {
+            if (elBalDisplay) elBalDisplay.textContent = 'Not connected';
+            if (elRefreshBalBtn) elRefreshBalBtn.style.display = 'none';
+            if (elAuthFields) elAuthFields.style.display = '';
+            if (elLoginBtn) elLoginBtn.style.display = '';
+            if (elLogoutBtn) elLogoutBtn.style.display = 'none';
+            if (elAuthActionRow) elAuthActionRow.classList.remove('single-action');
+            if (elPatternAdvice) elPatternAdvice.textContent = 'Sign in to SportyBet to view your live balance and recommended staking pattern.';
+        }
+        if (elModeHint) {
+            elModeHint.textContent = sportyState.autoBet
+                ? 'Auto-Bet ON: places bet immediately after prediction'
+                : 'Manual: review & approve before placing';
+        }
+        if (elQuickRunBtn) {
+            elQuickRunBtn.textContent = sportyState.autoBet
+                ? 'Predict & Auto-Bet Now'
+                : 'Predict & Review Slip';
+        }
+        updateRolloverHint();
+    }
+
+    function updateRolloverHint() {
+        if (!elRolloverStatus) return;
+        const preset = ROLLOVER_PRESETS[sportyState.preset];
+        const stake = Math.max(10, Number(sportyState.stakeNgn || 100));
+        const count = Number(preset ? preset.count : selSlipSize.value) || 2;
+        const betType = sportyState.betType;
+        const totalCost = betType === 'single' ? stake * count : stake;
+        const bal = sportyState.balanceNgn;
+        const lines = [];
+        if (preset) lines.push(preset.hint);
+        lines.push(`Total cost: ${formatNgn(totalCost)} (${betType === 'single' ? `${count} singles × ${formatNgn(stake)}` : `${count}-fold accumulator`}).`);
+        if (sportyState.connected && Number.isFinite(bal)) {
+            if (bal >= totalCost) {
+                lines.push(`Balance sufficient (${formatNgn(bal)} available).`);
+            } else {
+                lines.push(`Insufficient balance (${formatNgn(bal)} available — lower stake or deposit ${formatNgn(totalCost - bal)}).`);
+            }
+        }
+        elRolloverStatus.textContent = lines.join(' ');
+        elRolloverStatus.classList.add('active');
+    }
+
+
+    async function connectSportyAccount(silent = false) {
+        const phone = (elPhoneInput ? elPhoneInput.value : sportyState.phone).trim();
+        const password = elPassInput ? elPassInput.value : sportyState.password;
+        if (!phone || !password) {
+            if (!silent) showToast('Missing Details', 'Enter your SportyBet phone number and password.');
+            return false;
+        }
+        if (elLoginBtn && !silent) {
+            elLoginBtn.disabled = true;
+            elLoginBtn.innerHTML = '<span class="spinner-inline"></span> Signing in...';
+        }
+        try {
+            const res = await sportyBridgeCall('/login', { username: phone, password });
+            if (!res.ok) {
+                sportyState.connected = false;
+                updateSportyWalletUI();
+                if (!silent) showToast('SportyBet Login Failed', res.message || 'Check your credentials.');
+                return false;
+            }
+            sportyState.sessionId = res.sessionId;
+            sportyState.phone = phone;
+            sportyState.password = password;
+            sportyState.nickname = res.nickname || phone;
+            sportyState.connected = true;
+            saveSportyPrefs();
+            await refreshSportyBalance(true);
+            if (!silent) {
+                showToast('SportyBet Connected', `Signed in as ${sportyState.nickname} · Balance ${formatNgn(sportyState.balanceNgn)}`);
+                logEvent(`SportyBet connected (${sportyState.nickname}) · Balance ${formatNgn(sportyState.balanceNgn)}`, 'goal');
+            }
+            return true;
+        } catch (err) {
+            sportyState.connected = false;
+            updateSportyWalletUI();
+            if (!silent) {
+                showToast('Bridge Offline', 'Start sporty-server.js (node sporty-server.js) to connect SportyBet.');
+            }
+            return false;
+        } finally {
+            if (elLoginBtn && !silent) {
+                elLoginBtn.disabled = false;
+                elLoginBtn.textContent = 'Connect Account';
+            }
+        }
+    }
+
+    async function refreshSportyBalance(allowRelogin = true) {
+        if (!sportyState.sessionId && sportyState.phone && sportyState.password && allowRelogin) {
+            return await connectSportyAccount(true);
+        }
+        if (!sportyState.sessionId) {
+            sportyState.connected = false;
+            updateSportyWalletUI();
+            return false;
+        }
+        try {
+            const res = await sportyBridgeCall('/balance');
+            if (!res.ok) {
+                if (res.expired && allowRelogin && sportyState.phone && sportyState.password) {
+                    return await connectSportyAccount(true);
+                }
+                sportyState.connected = false;
+                updateSportyWalletUI();
+                return false;
+            }
+            sportyState.connected = true;
+            sportyState.balanceNgn = Number(res.balanceNgn || 0);
+            sportyState.coinsNgn = Number(res.coinsNgn || 0);
+            if (res.nickname) sportyState.nickname = res.nickname;
+            updateSportyWalletUI();
+            return true;
+        } catch (_) {
+            updateSportyWalletUI();
+            return false;
+        }
+    }
+
+    async function executeSportyBet({ shareCode, betType, stakeNgn, selectionsCount = 1 }) {
+        if (!sportyState.connected) {
+            const ok = await connectSportyAccount(true);
+            if (!ok) {
+                showToast('Not Signed In', 'Connect your SportyBet account first to place bets.');
+                if (elSportyBody) elSportyBody.style.display = '';
+                return false;
+            }
+        }
+        await refreshSportyBalance(true);
+        const totalCost = betType === 'single' ? stakeNgn * Math.max(1, selectionsCount) : stakeNgn;
+        if (Number.isFinite(sportyState.balanceNgn) && sportyState.balanceNgn < totalCost) {
+            const msg = `Insufficient SportyBet balance (${formatNgn(sportyState.balanceNgn)} available, ${formatNgn(totalCost)} needed).`;
+            showToast('Insufficient Balance', msg);
+            logEvent(msg, 'bad');
+            setAnalyst(msg, 'alert-warn');
+            return false;
+        }
+
+        logEvent(`Placing ${betType === 'single' ? 'Multiple Singles' : 'Accumulator'} on SportyBet (${formatNgn(totalCost)})...`, 'info');
+        try {
+            const res = await sportyBridgeCall('/bet', { shareCode, betType, stakeNgn });
+            if (!res.ok) {
+                showToast('Bet Failed', res.message || 'SportyBet did not accept the bet.');
+                logEvent(`Bet failed: ${res.message || 'Unknown error'}`, 'bad');
+                return false;
+            }
+            if (Number.isFinite(res.balanceNgn)) {
+                sportyState.balanceNgn = res.balanceNgn;
+                updateSportyWalletUI();
+            } else {
+                await refreshSportyBalance(false);
+            }
+            const ref = res.shortId ? `· Ticket #${res.shortId}` : '';
+            const okMsg = `Bet placed on SportyBet (${formatNgn(res.totalPaidNgn || totalCost)}${ref}). New balance: ${formatNgn(sportyState.balanceNgn)}.`;
+            playChime('win');
+            showToast('Bet Placed!', okMsg);
+            logEvent(okMsg, 'goal');
+            setAnalyst(okMsg, 'speaking');
+            if (elManualApproveBar) elManualApproveBar.style.display = 'none';
+            return true;
+        } catch (err) {
+            showToast('Bet Error', 'Could not reach SportyBet bridge server.');
+            return false;
+        }
+    }
+
+    function renderManualApprovalBar(shareCode, selectionsCount, totalOdds) {
+        if (!elManualApproveBar) return;
+        if (!shareCode || selectionsCount <= 0) {
+            elManualApproveBar.style.display = 'none';
+            return;
+        }
+        elManualApproveBar.style.display = '';
+        elManualApproveBar.innerHTML = '';
+
+        const info = document.createElement('div');
+        const balNote = sportyState.connected && Number.isFinite(sportyState.balanceNgn)
+            ? `· Wallet: ${formatNgn(sportyState.balanceNgn)}`
+            : ' · Connect SportyBet on the left to place directly';
+        info.innerHTML = `<strong>Ready to Bet (${shareCode})</strong><div style="font-size:12px;color:var(--ink-muted);">${selectionsCount} picks · ${totalOdds ? totalOdds.toFixed(2) + 'x odds' : 'Booked'}${balNote}</div>`;
+
+        const controls = document.createElement('div');
+        controls.className = 'approve-controls';
+
+        const typeSel = document.createElement('select');
+        typeSel.innerHTML = '<option value="accumulator">Accumulator<option value="single">Multiple Singles';
+        typeSel.value = sportyState.betType;
+
+        const stakeInp = document.createElement('input');
+        stakeInp.type = 'number';
+        stakeInp.className = 'text-input';
+        stakeInp.min = '10';
+        stakeInp.step = '50';
+        stakeInp.value = String(sportyState.stakeNgn);
+        stakeInp.title = 'Stake in Naira (₦)';
+
+        const approveBtn = document.createElement('button');
+        approveBtn.type = 'button';
+        approveBtn.className = 'slip-btn play';
+        approveBtn.textContent = 'Approve & Place Bet';
+
+        const updateBtnLabel = () => {
+            const st = Math.max(10, Number(stakeInp.value || 100));
+            const cost = typeSel.value === 'single' ? st * selectionsCount : st;
+            approveBtn.textContent = `Approve & Bet ${formatNgn(cost)}`;
+        };
+        updateBtnLabel();
+        typeSel.addEventListener('change', () => { sportyState.betType = typeSel.value; saveSportyPrefs(); updateBtnLabel(); });
+        stakeInp.addEventListener('input', () => { sportyState.stakeNgn = Math.max(10, Number(stakeInp.value || 100)); saveSportyPrefs(); updateBtnLabel(); });
+
+        approveBtn.addEventListener('click', async () => {
+            approveBtn.disabled = true;
+            approveBtn.textContent = 'Placing...';
+            await executeSportyBet({
+                shareCode,
+                betType: typeSel.value,
+                stakeNgn: Math.max(10, Number(stakeInp.value || 100)),
+                selectionsCount
+            });
+            approveBtn.disabled = false;
+            updateBtnLabel();
+        });
+
+        controls.appendChild(typeSel);
+        controls.appendChild(stakeInp);
+        controls.appendChild(approveBtn);
+        elManualApproveBar.appendChild(info);
+        elManualApproveBar.appendChild(controls);
+    }
+
+    function onSlipBookedSporty(shareCode, snapshot, totalOdds) {
+        const oddsObj = snapshot.find((x) => x && x.odds)?.odds || {};
+        const count = Object.keys(oddsObj).length;
+        sportyState.lastBookedCode = shareCode || '';
+        sportyState.lastBookedOdds = totalOdds || 0;
+        sportyState.lastSelectionsCount = count;
+        const shouldAuto = sportyState.autoBet || sportyState.pendingAutoBet;
+        sportyState.pendingAutoBet = false;
+
+        if (shouldAuto && shareCode) {
+            executeSportyBet({
+                shareCode,
+                betType: sportyState.betType,
+                stakeNgn: sportyState.stakeNgn,
+                selectionsCount: count
+            });
+        } else if (shareCode) {
+            renderManualApprovalBar(shareCode, count, totalOdds);
+        }
+    }
+
+
+    function applyRolloverPreset(presetKey) {
+        sportyState.preset = presetKey;
+        const pCfg = ROLLOVER_PRESETS[presetKey];
+        if (pCfg) {
+            if (selSlipSize) selSlipSize.value = pCfg.count;
+            if (selStrictness) selStrictness.value = pCfg.strictness;
+            if (selOdds) selOdds.value = pCfg.maxOdds;
+            if (selMarket && [...selMarket.options].some((o) => o.value === pCfg.market)) {
+                selMarket.value = pCfg.market;
+            }
+            sportyState.betType = pCfg.betType;
+            if (elBetType) elBetType.value = pCfg.betType;
+        }
+        saveSportyPrefs();
+        updateSportyWalletUI();
+    }
+
+    // Bind SportyBet Options & Controls
+    loadSportyPrefs();
+    if (elPhoneInput) elPhoneInput.value = sportyState.phone;
+    if (elPassInput) elPassInput.value = sportyState.password;
+    if (elRememberCheck) elRememberCheck.checked = sportyState.remember;
+    if (elAutoToggle) elAutoToggle.checked = sportyState.autoBet;
+    if (elBetType) elBetType.value = sportyState.betType;
+    if (elStakeInput) elStakeInput.value = String(sportyState.stakeNgn);
+    if (elRolloverPreset) elRolloverPreset.value = sportyState.preset;
+    updateSportyWalletUI();
+
+    const toggleSportyDrawer = () => {
+        if (!elSportyBody) return;
+        const opening = elSportyBody.style.display === 'none';
+        elSportyBody.style.display = opening ? '' : 'none';
+        if (elSportyToggleBtn) elSportyToggleBtn.textContent = opening ? 'Hide' : 'Configure';
+    };
+    if (elSportyToggleBtn) elSportyToggleBtn.addEventListener('click', toggleSportyDrawer);
+
+    if (elLoginBtn) elLoginBtn.addEventListener('click', () => connectSportyAccount(false));
+    if (elRefreshBalBtn) elRefreshBalBtn.addEventListener('click', withBtnSpinner(elRefreshBalBtn, '', () => refreshSportyBalance(true)));
+    if (elLogoutBtn) {
+        elLogoutBtn.addEventListener('click', withBtnSpinner(elLogoutBtn, 'Signing out...', async () => {
+            await sportyBridgeCall('/logout', {}).catch(() => null);
+            sportyState.sessionId = '';
+            sportyState.connected = false;
+            sportyState.balanceNgn = null;
+            saveSportyPrefs();
+            updateSportyWalletUI();
+            showToast('Signed Out', 'Disconnected SportyBet session.');
+        }));
+    }
+    if (elRememberCheck) {
+        elRememberCheck.addEventListener('change', () => {
+            sportyState.remember = elRememberCheck.checked;
+            saveSportyPrefs();
+        });
+    }
+    if (elAutoToggle) {
+        elAutoToggle.addEventListener('change', () => {
+            sportyState.autoBet = elAutoToggle.checked;
+            saveSportyPrefs();
+            updateSportyWalletUI();
+        });
+    }
+    if (elBetType) {
+        elBetType.addEventListener('change', () => {
+            sportyState.betType = elBetType.value;
+            saveSportyPrefs();
+            updateSportyWalletUI();
+        });
+    }
+    if (elStakeInput) {
+        elStakeInput.addEventListener('input', () => {
+            sportyState.stakeNgn = Math.max(10, Number(elStakeInput.value || 100));
+            saveSportyPrefs();
+            updateSportyWalletUI();
+        });
+    }
+    if (elRolloverPreset) {
+        elRolloverPreset.addEventListener('change', () => applyRolloverPreset(elRolloverPreset.value));
+    }
+    if (selSlipSize) selSlipSize.addEventListener('change', updateRolloverHint);
+
+    if (elQuickRunBtn) {
+        elQuickRunBtn.addEventListener('click', withBtnSpinner(elQuickRunBtn, 'Starting...', async () => {
+            if (!isIdle) return;
+            if (sportyState.preset !== 'custom') applyRolloverPreset(sportyState.preset);
+            const stake = Math.max(10, Number(sportyState.stakeNgn || 100));
+            const count = Number(selSlipSize.value) || 2;
+            const totalCost = sportyState.betType === 'single' ? stake * count : stake;
+
+            if (sportyState.autoBet) {
+                if (!sportyState.connected) {
+                    const ok = await connectSportyAccount(true);
+                    if (!ok) {
+                        showToast('Login Required', 'Connect your SportyBet account before running Auto-Bet.');
+                        if (elSportyBody) elSportyBody.style.display = '';
+                        return;
+                    }
+                }
+                await refreshSportyBalance(true);
+                if (Number.isFinite(sportyState.balanceNgn) && sportyState.balanceNgn < totalCost) {
+                    showToast('Insufficient Balance', `Need ${formatNgn(totalCost)} but wallet has ${formatNgn(sportyState.balanceNgn)}.`);
+                    return;
+                }
+                sportyState.pendingAutoBet = true;
+            }
+            scanBtn.click();
+        }));
+    }
+
+    document.querySelectorAll('.panel-collapse-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const targetId = btn.getAttribute('data-target');
+            const bodyEl = targetId ? document.getElementById(targetId) : null;
+            const cardEl = btn.closest('.panel-card');
+            if (!bodyEl) return;
+            const collapsed = bodyEl.classList.toggle('collapsed');
+            if (cardEl) cardEl.classList.toggle('collapsed', collapsed);
+            btn.setAttribute('aria-expanded', String(!collapsed));
+            btn.textContent = collapsed ? 'Show' : 'Hide';
+        });
+    });
+
+    if (sportyState.sessionId || (sportyState.phone && sportyState.password)) {
+        refreshSportyBalance(true);
+    }
+
+    async function checkLiveScores(key) {
+        const url = `${FEED_BASE}/livefeed.php?50&x&feed&dc_4_${key}`;
+        let retries = 1;
+        while (retries >= 0) {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 15000);
+            try {
+                const response = await fetch(url, { method: 'GET', headers: FEED_HEADERS, signal: controller.signal });
+                if (response.ok) {
+                    const raw = await response.text();
+                    const lines = raw.replace(/¬/g, '÷').split('÷');
+                    return parseLiveLine(lines);
+                }
+            } catch (error) {
+                console.error(error);
+            } finally {
+                clearTimeout(timeoutId);
+            }
+            retries--;
+            if (retries >= 0) await new Promise((r) => setTimeout(r, 2500));
+        }
+        return { currenttime: null, starttime: null, home: null, away: null, live: false, statusNote: '' };
+    }
+}

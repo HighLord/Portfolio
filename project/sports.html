@@ -1,343 +1,102 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel='stylesheet' type='text/css' media='screen' href='../css/sports.css'>
-    <script src="https://code.jquery.com/jquery-3.6.1.min.js" crossorigin="anonymous"></script>
-    <script src='https://kit.fontawesome.com/a9d42fc68f.js' crossorigin="anonymous"></script>
-
-    <title>Sports Calculator</title>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sports Predictions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" type="text/css" media="screen" href="../css/sports.css">
+<script src="https://code.jquery.com/jquery-3.6.1.min.js" crossorigin="anonymous"></script>
 </head>
-
 <body>
-    <i class="fa fa-refresh fa-spin-once"></i>
-    <span class="count">1</span>
-    <span id="span">
-        <h3>Sports Predictions V3</h3>
-    </span>
-    <div id="center">
-        <div class="search-container sticky">
-            <input type="otp" placeholder="Search.." id="searchText" autocomplete="off">
-            <div id="count"></div>
-            <button id="search"><i class="fa fa-search"></i></button>
-            <button id="prev"><i class="fa-solid fa-arrow-up"></i></button>
-            <button id="next"><i class="fa-solid fa-arrow-down"></i></button>
-        </div>
-    </div>
-    <div id="resultCover">
-        <div id="divResult">
-            <div id="result"></div>
-        </div>
-    </div>
-    <div id="divSelect">
-        <select id="mySelect4" name="mySelect2">
-            <option value="football" selected>Football (Default)</option>
-            <option value="basketball">Basketball</option>
-            <option value="tennis">Tennis</option>
-            <option value="tabletennis">Table Tennis</option>
-            <option value="americanfootball">American Football</option>
-            <option value="icehockey">Ice Hockey</option>
-            <option value="volleyball">Volley Ball</option>
-            <option value="handball">HandBall</option>
-            <option value="baseball">BaseBall</option>
-            <option value="badminton">Badminton</option>
-            <option value="boxing">Boxing</option>
-            <option value="mma">MMA</option>
-            <option value="darts">Darts</option>
-        </select>
+<div class="app-shell">
+<header class="topbar">
+<div class="brand">
+<div class="brand-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></svg></div>
+<div><div class="brand-title">Sports Predictions</div></div>
+</div>
+<div class="topbar-actions">
+<button type="button" class="icon-btn saved-trigger" id="savedDrawerBtn" title="Open saved slips"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /></svg><span class="btn-label">Saved</span><span class="count" id="savedBadge">1</span></button>
+</div></header>
+<section class="assistant-banner" id="assistantBanner" aria-live="polite">
+<div class="assistant-avatar" id="assistantAvatar" aria-hidden="true"><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span></div>
+<div class="assistant-copy"><div class="assistant-kicker">LIVE ANALYST</div><div class="assistant-msg" id="assistantMsg">Ready when you are. Pick a sport, day, and strictness, then hit Scan & Book.</div></div>
 
-        <select id="mySelect3" name="mySelect2">
-            <option value="today" selected>Today games (Default)</option>
-            <option value="tomorrow">Tomorrow games</option>
-            <option value="next-tomorrow">Next Tomorrow games</option>
-        </select>
-        <select id="mySelect" name="mySelect2">
-            <option value="1">Lax</option>
-            <option value="2">Moderate</option>
-            <option value="3" selected>Strict (Default)</option>
-        </select>
-        <select id="mySelect2" name="mySelect2">
-            <option value="1">Book 1 game</option>
-            <option value="2">Book 2 games</option>
-            <option value="3">Book 3 games</option>
-            <option value="4">Book 4 games</option>
-            <option value="5">Book 5 games</option>
-            <option value="10">Book 10 games</option>
-            <option value="20">Book 20 games</option>
-            <option value="30">Book 30 games</option>
-            <option value="40">Book 40 games</option>
-            <option value="50" selected>Book 50 games (Default)</option>
-        </select>
-        <select id="mySelect5" name="mySelect2">
-            <option value="100" selected>Maximum Odds (Default)</option>
-        </select>
-        <select id="mySelect6" name="mySelect2">
-            <option value="winner" selected>Winner</option>
-        </select>
-        <select id="mySelect7" name="mySelect2">
-            <option value="form" selected>Form only</option>
-            <option value="goals">Goals only</option>
-            <option value="mix">Goals + Form (Default)</option>
-        </select>
-        <select id="sortOrder" name="mySelect2">
-            <option value="time" selected>Sort: By Time</option>
-            <option value="odds">Sort: By Odds</option>
-            <option value="default">Sort: Randomly</option>
-        </select>
-    </div>
-    <div id="divButton">
-        <button type="button" id="clear">Clear</button>
-        <button type="submit" id="button">Search</button>
-    </div>
-    <script>
-        var random_num = Math.floor( Math.random() * 1000000 );
-        var script = document.createElement( 'script' );
-        script.crossorigin = 'anonymous';
-        function getCookieValue ( cookieName ) 
-        {
-            const name = cookieName + "=";
-            const cDecoded = decodeURIComponent( document.cookie );
-            const cArr = cDecoded.split( '; ' );
-            let res;
-
-            cArr.forEach( val => 
-            {
-                if ( val.indexOf( name ) === 0 ) res = val.substring( name.length );
-            } );
-
-            if ( typeof res !== "undefined" ) 
-            {
-                return res;
-            } else
-            {
-                return null;
-            }
-        }
-        script.src = '../js/sportsV2.js?v=' + random_num;
-        document.head.appendChild( script );
-
-        var timess = 1;
-        var countsent = [];
-        var currentMatch = 0;
-        const paragraph = document.getElementById( "result" );
-        let count = document.getElementById( "count" );
-        var searchText = document.getElementById( "searchText" );
-        var searchButton = document.getElementById( "search" );
-        var nextButton = document.getElementById( "next" );
-        var prevButton = document.getElementById( "prev" );
-        let chance;
-
-        let intervalId = setInterval( () =>
-        {
-            if ( paragraph.innerHTML !== "" )
-            {
-                // Clear divs with display: none
-                clearHiddenDivs();
-
-                // Store the content of the paragraph
-                chance = paragraph.innerHTML;
-
-                // Stop the interval
-                clearInterval( intervalId );
-            }
-        }, 100 );
-
-        // Function to clear divs with display: none
-        function clearHiddenDivs ()
-        {
-            let hiddenDivs = Array.from( paragraph.querySelectorAll( 'div[style*="display: none"]' ) );
-
-            hiddenDivs.forEach( div =>
-            {
-                div.parentNode.removeChild( div );
-            } );
-        }
-
-        //function remhighLights()
-        {
-            let highlighted = document.querySelectorAll( '.highlight' );
-            for ( let i = 0; i < highlighted.length; i++ ) 
-            {
-                highlighted[i].classList.remove( 'highlight' );
-            }
-        }
-        function remhighLight ()
-        {
-            let highlightedSpans = document.querySelectorAll( '.highlight' );
-            highlightedSpans.forEach( function ( span )
-            {
-                // Replace the span with its content (the matched word)
-                let textNode = document.createTextNode( span.textContent );
-                span.parentNode.replaceChild( textNode, span );
-            } );
-
-            // Clear the count
-            count.innerHTML = "";
-        }
-
-
-        const forbiddenWords = ["b", "br", "<", ">", "span", "<b", "<br", "<br>", "r", "<r", "r>", "br>", "br> ", " "];
-        searchText.addEventListener( "input", function () 
-        {
-            setTimeout( function () 
-            {
-                if ( searchText.value === "" ) 
-                {
-                    count.innerHTML = "";
-                    remhighLight();
-                }
-                else if ( ( forbiddenWords.indexOf( searchText.value.toLowerCase() ) === -1 ) && ( searchText.value.length > 2 ) )
-                {
-                    searchAndScroll();
-                }
-            }, 50 );
-
-        } );
-
-        searchButton.addEventListener( "click", function ()
-        {
-            if ( searchText.value === "" ) 
-            {
-                count.innerHTML = "";
-                remhighLight();
-            }
-            else if ( forbiddenWords.indexOf( searchText.value.toLowerCase() ) === -1 )
-            {
-                searchAndScroll();
-            }
-        } );
-
-        function searchAndScroll () 
-        {
-            let matches = paragraph.innerHTML.match( new RegExp( searchText.value, "gi" ) );
-
-            // If there are matches, highlight the first one and scroll to it
-            if ( matches && matches.length > 0 ) 
-            {
-                remhighLight();
-                currentMatch = 0;
-                highlightMatch( matches, currentMatch );
-                scrollToMatch();
-            }
-            else
-            {
-                count.innerHTML = "";
-                remhighLight();
-            }
-        }
-
-        function highlightMatch ( matches, index, startPos ) 
-        {
-            let match = matches[index];
-            let matchIndex = paragraph.innerHTML.indexOf( match, startPos );
-
-            paragraph.innerHTML = paragraph.innerHTML.substring( 0, matchIndex ) + "<span class='highlight'>" + match + "</span>" + paragraph.innerHTML.substring( matchIndex + match.length );
-
-            if ( searchText.value !== "" )
-            {
-                count.innerHTML = "" + ( index + 1 ) + "/" + matches.length;
-            }
-            else
-            {
-                count.innerHTML = "";
-            }
-
-            return matchIndex + match.length;
-        }
-
-        function scrollToMatch () 
-        {
-            setTimeout( function () 
-            {
-                let span = paragraph.querySelector( "span.highlight" );
-                span.scrollIntoView( { behavior: "smooth", block: "center" } );
-            }, 100 );
-        }
-
-
-        function nextMatch () 
-        {
-            remhighLight();
-
-            let matches = paragraph.innerHTML.match( new RegExp( searchText.value, "gi" ) );
-
-            if ( ( forbiddenWords.indexOf( searchText.value.toLowerCase() ) === -1 ) && searchText.value.length > 2 && matches && matches.length > 0 ) 
-            {
-                currentMatch = ( currentMatch + 1 ) % matches.length;
-
-                var startPos = 0;
-                for ( var i = 0; i < currentMatch; i++ ) 
-                {
-                    startPos = paragraph.innerHTML.indexOf( matches[i], startPos ) + matches[i].length;
-                }
-
-                startPos = highlightMatch( matches, currentMatch, startPos );
-                scrollToMatch();
-            }
-            else
-            {
-                count.innerHTML = "";
-                remhighLight();
-            }
-        }
-
-        function previousMatch () 
-        {
-            remhighLight();
-
-            let matches = paragraph.innerHTML.match( new RegExp( searchText.value, "gi" ) );
-
-            if ( ( forbiddenWords.indexOf( searchText.value.toLowerCase() ) === -1 ) && searchText.value.length > 2 && matches && matches.length > 0 ) 
-            {
-                currentMatch = ( currentMatch - 1 + matches.length ) % matches.length;
-
-                var startPos = 0;
-                for ( var i = 0; i < currentMatch; i++ ) 
-                {
-                    startPos = paragraph.innerHTML.indexOf( matches[i], startPos ) + matches[i].length;
-                }
-
-                startPos = highlightMatch( matches, currentMatch, startPos );
-                scrollToMatch( matches, currentMatch );
-            }
-            else
-            {
-                count.innerHTML = "";
-                remhighLight();
-            }
-        }
-
-        nextButton.addEventListener( "click", function ()
-        {
-            nextMatch();
-        } );
-
-        prevButton.addEventListener( "click", function ()
-        {
-            previousMatch();
-        } )
-
-        // Event listener for keydown events on the document
-        document.addEventListener( "keydown", function ( event )
-        {
-            if ( searchText.value !== "" )
-            {
-                if ( event.key === "ArrowUp" )
-                {
-                    previousMatch();
-                }
-                // Check if the pressed key is the down arrow key
-                else if ( event.key === "ArrowDown" )
-                {
-                    nextMatch();
-                }
-            }
-        } );
-
-    </script>
+</section>
+<main class="workspace-grid">
+<aside class="control-deck">
+<div class="panel-card" id="scanParamsPanel">
+<div class="panel-header"><span class="panel-title">Scan Parameters</span><div class="panel-header-actions"><button type="button" class="text-link-btn" id="presetQuickBtn" title="Apply balanced safe preset">Safe Preset</button><button type="button" class="text-link-btn panel-collapse-btn" data-target="scanParamsBody" aria-expanded="true">Hide</button></div></div>
+<div class="panel-body" id="scanParamsBody">
+<div class="controls-grid" id="divSelect">
+<label class="field"><span class="field-label">Sport</span><select id="mySelect4" name="sport"><option value="football" selected>Football (Default)</option><option value="basketball">Basketball</option><option value="tennis">Tennis</option><option value="tabletennis">Table Tennis</option><option value="americanfootball">American Football</option><option value="icehockey">Ice Hockey</option><option value="volleyball">Volley Ball</option><option value="handball">HandBall</option><option value="baseball">BaseBall</option><option value="badminton">Badminton</option><option value="boxing">Boxing</option><option value="mma">MMA</option><option value="darts">Darts</option></select></label>
+<label class="field"><span class="field-label">Match Day</span><select id="mySelect3" name="day"><option value="today" selected>Today games (Default)</option><option value="tomorrow">Tomorrow games</option><option value="next-tomorrow">Next Tomorrow games</option></select></label>
+<label class="field"><span class="field-label">Strictness</span><select id="mySelect" name="strictness"><option value="1">Lax (50%+)</option><option value="2">Moderate (56%+)</option><option value="3" selected>Strict (64%+)</option></select></label>
+<label class="field"><span class="field-label">Slip Size</span><select id="mySelect2" name="count"><option value="1">Book 1 game</option><option value="2">Book 2 games</option><option value="3">Book 3 games</option><option value="4">Book 4 games</option><option value="5">Book 5 games</option><option value="10">Book 10 games</option><option value="20">Book 20 games</option><option value="30">Book 30 games</option><option value="40">Book 40 games</option><option value="50" selected>Book 50 games (Default)</option></select></label>
+<label class="field"><span class="field-label">Odds Cap</span><select id="mySelect5" name="maxOdds"><option value="100" selected>Maximum Odds (Default)</option></select></label>
+<label class="field"><span class="field-label">Market</span><select id="mySelect6" name="market"><option value="winner" selected>Winner</option></select></label>
+<label class="field"><span class="field-label">Model Signal</span><select id="mySelect7" name="method"><option value="mix" selected>Goals + Form (Default)</option><option value="form">Form only</option><option value="goals">Goals only</option></select></label>
+<label class="field"><span class="field-label">Order</span><select id="sortOrder" name="sort"><option value="time" selected>Sort: By Time</option><option value="odds">Sort: By Odds</option><option value="confidence">Sort: By Edge %</option><option value="default">Sort: Randomly</option></select></label>
+</div>
+<div class="action-row" id="divButton"><button type="button" id="clear" class="btn-secondary">Clear</button><button type="submit" id="button" class="btn-primary">Scan & Book</button></div>
+</div>
+</div>
+<div class="panel-card sporty-panel" id="sportyBetPanel">
+<div class="panel-header"><span class="panel-title">SportyBet Auto-Bet</span><div class="panel-header-actions"><button type="button" class="text-link-btn" id="sportyPanelToggleBtn" aria-expanded="false">Configure</button></div></div>
+<div class="panel-body" id="sportyPanelWrap">
+<div class="sporty-wallet-box" id="sportyWalletBox">
+<div class="wallet-row"><div><div class="wallet-label">Wallet Balance</div><div class="wallet-amount" id="sportyBalDisplay">Not connected</div></div><button type="button" class="card-btn" id="refreshBalBtn" style="display:none;">Refresh</button></div>
+<div class="wallet-advice" id="sportyPatternAdvice">Sign in to SportyBet to view your live balance and recommended staking pattern.</div>
+</div>
+<div class="sporty-body" id="sportySettingsBody" style="display:none;">
+<div class="sporty-login-box" id="sportyLoginForm">
+<div id="sbAuthFields" class="sporty-auth-fields">
+<label class="field"><span class="field-label">Phone Number (Nigeria)</span><input type="tel" id="sbPhoneInput" class="text-input" placeholder="e.g. 09065861653" autocomplete="tel"></label>
+<label class="field"><span class="field-label">SportyBet Password</span><input type="password" id="sbPassInput" class="text-input" placeholder="Enter SportyBet password" autocomplete="current-password"></label>
+<label class="toggle-row"><span><strong>Remember Login</strong><small>Here on this device</small></span><input type="checkbox" id="sbRememberCheck" checked><span class="toggle-switch" aria-hidden="true"></span></label>
+</div>
+<div class="action-row" id="sbAuthActionRow"><button type="button" id="sbLogoutBtn" class="btn-secondary" style="display:none;">Sign Out</button><button type="button" id="sbLoginBtn" class="btn-primary">Connect Account</button></div>
+</div>
+<div class="sporty-strategy-box">
+<label class="toggle-row"><span><strong>Auto-Bet Mode</strong><small id="sbModeHint">Manual: review & approve before placing</small></span><input type="checkbox" id="sbAutoToggle"><span class="toggle-switch" aria-hidden="true"></span></label>
+<div class="controls-grid">
+<label class="field"><span class="field-label">Bet Structure</span><select id="sbBetType"><option value="accumulator" selected>Accumulator (All in 1)</option><option value="single">Multiple Singles</option></select></label>
+<label class="field"><span class="field-label">Stake / Amount (₦)</span><input type="number" id="sbStakeInput" class="text-input" min="10" step="50" value="100" placeholder="e.g. 200"></label>
+</div>
+<label class="field"><span class="field-label">Rollover / Strategy Preset</span><select id="sbRolloverPreset"><option value="custom" selected>Custom (Use Scan Settings above)</option><option value="rollover_2g">2-Game Safe Rollover (Strict · ~1.8–2.5x)</option><option value="rollover_3odds">~3.00 Odds Rollover (3–4 Safe Picks)</option><option value="daily_builder">5-Game Daily Builder (Strict · <1.45 odds)</option><option value="singles_value">High-Confidence Singles (3 Picks · Flat Stake)</option></select></label>
+<div class="rollover-status" id="sbRolloverStatus"></div>
+<button type="button" id="sbQuickRunBtn" class="btn-primary full-width">Predict & Place Bet Now</button>
+</div>
+</div>
+</div>
+</div>
+<div class="panel-card ticker-card" id="eventTickerPanel"><div class="panel-header"><span class="panel-title">Live Event Stream</span><div class="panel-header-actions"><button type="button" class="text-link-btn" id="clearTickerBtn">Clear log</button><button type="button" class="text-link-btn panel-collapse-btn" data-target="eventStream" aria-expanded="true">Hide</button></div></div><div class="event-stream" id="eventStream" role="log" aria-live="polite"><span class="event-item muted">Waiting for scan or saved slip load to stream live match events...</span></div></div>
+</aside>
+<section class="monitor-column">
+<div class="toolbar-card" id="center">
+<div class="search-box"><svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg><input type="text" placeholder="Find team, league, or pick (Ctrl+K)..." id="searchText" autocomplete="off"><span id="count" class="match-counter"></span></div>
+<div class="search-nav"><button type="button" id="search" title="Highlight matches">Find</button><button type="button" id="prev" title="Previous match (Up Arrow)" aria-label="Previous match">&#8593;</button><button type="button" id="next" title="Next match (Down Arrow)" aria-label="Next match">&#8595;</button></div>
+<div class="filter-pills" id="statusFilters" role="group" aria-label="Filter picks by live status"><button type="button" class="pill-filter active" data-filter="all">All <span id="cntAll">0</span></button><button type="button" class="pill-filter" data-filter="live">Live <span id="cntLive">0</span></button><button type="button" class="pill-filter" data-filter="winning">Winning <span id="cntWin">0</span></button><button type="button" class="pill-filter" data-filter="losing">Behind <span id="cntLose">0</span></button><button type="button" class="pill-filter" data-filter="upcoming">Upcoming <span id="cntUp">0</span></button></div>
+</div>
+<div class="slip-summary-bar" id="slipSummaryBar" style="display:none;"></div>
+<div class="manual-approve-bar" id="manualApproveBar" style="display:none;"></div>
+<div class="results-viewport" id="resultCover">
+<div class="results-scroll" id="divResult">
+<div id="result">
+<div class="empty-hero"><span class="empty-badge">POISSON + FORM + H2H MODEL</span><h2>No active slip loaded</h2><p>Run a new scan on the left to evaluate upcoming fixtures, or open <strong>Saved</strong> to track live scores on previously booked slips.</p></div>
+</div>
+</div>
+<div class="notify notify-overlay" id="notifyOverlay" style="display:none;">
+<div class="notify-text" id="notifyText" style="display:none;"></div>
+</div>
+</div>
+</section>
+</main>
+</div>
+<div class="toast-container" id="toastContainer" aria-live="polite"></div>
+<script>var random_num=Math.floor(Math.random()*1000000);var script=document.createElement("script");script.crossorigin="anonymous";script.src="../js/sportsV2.js?v="+random_num;document.head.appendChild(script);</script>
 </body>
-
 </html>
