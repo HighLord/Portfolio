@@ -910,6 +910,17 @@ function initSportsApp() {
             state.savedSlips = storedData || {};
             updateSavedBadge();
             return state.savedSlips;
+        } else if (action === 'update') {
+            if (!filteredData || typeof lastValue !== 'string' || lastValue === '') return false;
+            const hasCode = (sub) => Array.isArray(sub) && String(sub[sub.length - 1] || '') === lastValue;
+            const ok = await changeStore((stored) => {
+                const keys = Object.keys(stored).filter((k) => hasCode(stored[k]));
+                if (keys.length === 0) return { done: false };
+                keys.forEach((k) => { stored[k] = filteredData; });
+                return { verify: (check) => keys.some((k) => Array.isArray(check[k]) && check[k][check[k].length - 1] === filteredData[filteredData.length - 1]) };
+            });
+            if (ok) refreshSavedCount(true);
+            return ok;
         } else if (action === 'delete') {
             const codes = Array.isArray(lastValue) ? lastValue.filter((c) => typeof c === 'string' && c !== '') : (typeof lastValue === 'string' && lastValue !== '' ? [lastValue] : []);
             if (codes.length === 0) return false;
@@ -1109,6 +1120,87 @@ function initSportsApp() {
         return lines.join('\n');
     }
 
+    function buildRebookPayloadFromSlip(gamesList) {
+        const payload = {};
+        const inferredSport = selSport ? selSport.value : 'football';
+        gamesList.forEach((item, idx) => {
+            const g = item.game || {};
+            const l = item.log || {};
+            const homeT = l.team1 || (g.statement ? g.statement.split(/\s+to\s+/i)[0] : 'Home');
+            const awayT = l.team2 || (g.statement ? g.statement.split(/\s+(?:win|draw|or)\s+/i).pop() : 'Away');
+            const st = String(g.statement || '');
+            let outcome = l.result ? 'Home' : 'Away';
+            if (/\bdraw\b/i.test(st) && !/win\s+or\s+draw/i.test(st)) {
+                outcome = 'Draw';
+            } else if (/win\s+or\s+draw/i.test(st) || l.market === 'double') {
+                outcome = l.result ? 'Home or Draw' : 'Draw or Away';
+            }
+            const formattedTime = g.time
+                ? new Date(Number(g.time) * 1000).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
+                : '';
+            payload['NO' + idx] = {
+                key: g.key,
+                home: homeT,
+                away: awayT,
+                time: formattedTime,
+                outcome,
+                gameNo: g.num || (idx + 1)
+            };
+        });
+        return { data: payload, game: inferredSport, setOdd: '100' };
+    }
+
+    async function rebookSlipWithoutGame(array, removeGameNum) {
+        const odds = array.find((item) => item && item.odds)?.odds || {};
+        const oldKey = array[array.length - 1];
+        const remaining = array.filter((item) => item && item.game && item.log && odds[item.game.num] && item.game.num !== removeGameNum);
+        if (remaining.length === 0) {
+            showToast('Cannot Remove', 'At least 1 game must remain on the slip to rebook.', 'warn');
+            return;
+        }
+        const reqBody = buildRebookPayloadFromSlip(remaining);
+        const resp = await new Promise((resolve, reject) => {
+            $.ajax({
+                url: BOOKING_URL,
+                xhrFields: { withCredentials: false },
+                crossOrigin: true,
+                data: JSON.stringify(reqBody),
+                type: 'POST',
+                contentType: 'application/json',
+                timeout: 18000,
+                success: (r) => resolve(r),
+                error: (err) => reject(err)
+            });
+        });
+        if (!resp || (resp.message !== 'Success' && resp.innerMsg !== 'Invalid') || !resp.data || !resp.data.shareCode) {
+            throw new Error((resp && (resp.innerMsg || resp.message)) || 'SportyBet did not return a new booking code.');
+        }
+        const newShareCode = resp.data.shareCode;
+        const newGamesBooked = resp.gamesBooked || {};
+        const debugKeys = Array.isArray(resp.debug) ? resp.debug : [];
+        const keptItems = debugKeys.length > 0
+            ? remaining.filter((it) => debugKeys.includes(it.game.key) && newGamesBooked[it.game.num])
+            : remaining.filter((it) => newGamesBooked[it.game.num]);
+        if (keptItems.length === 0) {
+            throw new Error('Remaining selections are no longer bookable on SportyBet.');
+        }
+        const newOddsObj = {};
+        keptItems.forEach((it) => { newOddsObj[it.game.num] = newGamesBooked[it.game.num]; });
+        const newSnapshot = [...keptItems, { odds: newOddsObj }, newShareCode];
+        await renderActiveSlip(newSnapshot, false);
+        if (typeof onSlipBookedSporty === 'function') {
+            onSlipBookedSporty(newShareCode, newSnapshot, Number(resp.totalOdds || 0));
+        }
+        if (typeof oldKey === 'string' && oldKey !== '') {
+            const updated = await manageGame('update', newSnapshot, oldKey).catch(() => false);
+            if (!updated) await manageGame('save', newSnapshot).catch(() => false);
+        }
+        playChime('win');
+        logEvent(`Rebooked slip as ${newShareCode} (${keptItems.length} games, ${resp.totalOdds || ''}x odds)`, 'goal');
+        setAnalyst(`Removed game and rebooked ${keptItems.length} picks (New Code: ${newShareCode}, Total Odds: ${resp.totalOdds || ''}).`, 'speaking');
+        showToast('Rebooked Slip', `New SportyBet code: ${newShareCode} (${keptItems.length} games)`, 'goal');
+    }
+
     async function renderActiveSlip(array, logLoad = true) {
         state.slip = { rawArray: array };
         state.savedListOpen = false;
@@ -1297,6 +1389,24 @@ function initSportsApp() {
 
             cardActions.appendChild(whyBtn);
             cardActions.appendChild(h2hLink);
+
+            if (validGames.length > 1) {
+                const rmGameBtn = document.createElement('button');
+                rmGameBtn.type = 'button';
+                rmGameBtn.className = 'card-btn danger';
+                rmGameBtn.title = 'Remove this game and rebook remaining picks';
+                rmGameBtn.textContent = 'Remove';
+                rmGameBtn.addEventListener('click', withBtnSpinner(rmGameBtn, 'Rebooking...', async () => {
+                    try {
+                        await rebookSlipWithoutGame(array, item.game.num);
+                    } catch (err) {
+                        console.error(err);
+                        showToast('Rebook Failed', err && err.message ? err.message : 'Could not rebook remaining games.', 'warn');
+                        logEvent(`Rebook failed after removing ${item.game.statement}: ${err && err.message ? err.message : 'error'}`, 'bad');
+                    }
+                }));
+                cardActions.appendChild(rmGameBtn);
+            }
             footer.appendChild(cardActions);
             const liveFeedEl = document.createElement('div');
             liveFeedEl.className = 'card-live-feed';
@@ -2514,7 +2624,7 @@ function initSportsApp() {
             if (elAuthFields) elAuthFields.style.display = '';
             if (elLoginBtn) elLoginBtn.style.display = '';
             if (elLogoutBtn) elLogoutBtn.style.display = 'none';
-            if (elAuthActionRow) elAuthActionRow.classList.remove('single-action');
+            if (elAuthActionRow) elAuthActionRow.classList.add('single-action');
             if (elPatternAdvice) elPatternAdvice.textContent = 'Sign in to SportyBet to view your live balance and recommended staking pattern.';
         }
         if (elModeHint) {
