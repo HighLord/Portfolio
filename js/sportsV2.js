@@ -2420,6 +2420,10 @@ function initSportsApp() {
     }
 
     function getSportyApiBase() {
+        const host = window.location.hostname;
+        if (host === 'lordlawrence.netlify.app' || host.endsWith('.netlify.app')) {
+            return 'https://github.' + 'webapps.com.ng/api/sporty';
+        }
         if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
             return window.location.origin + '/api/sporty';
         }
