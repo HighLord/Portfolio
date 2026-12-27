@@ -63,6 +63,10 @@ button, input[type=submit]{
   border: 1 solid;
   border-color: #f5f5f5;
   min-width: 65px;
+  cursor: pointer;
+}
+button:hover, input[type=submit]:hover {
+  background-color: #e9e9e9;
 }
 input[type=text]{
 
@@ -108,15 +112,33 @@ textarea:after {
   z-index: -1;
 }
 
+.paper-wrap {
+  display: block;
+  width: calc(100% - 16px);
+  margin: 4px 8px;
+  box-sizing: border-box;
+}
+
 textarea.line {
+  display: block;
   background-color: #fff;
   background-image: repeating-linear-gradient(to bottom, transparent, transparent 20px, #ccc 20px, #ccc 21px);
   background-attachment: local;
+  background-position: 0 0;
   line-height: 21px;
   font-size: 15px;
-  padding: 0;
+  padding: 0 12px;
   margin: 0;
   overflow: auto;
+  border: none;
+  outline: none;
+  width: 100%;
+  min-height: 220px;
+  box-sizing: border-box;
+}
+
+textarea.line:focus {
+  outline: none;
   border: none;
 }
 
@@ -188,15 +210,173 @@ input:focus
   cursor: pointer;
 }
 
-i.fa-home
+.fa-home
 {
-  transform: translate(-35px, 35px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  font-style: normal;
+  font-size: 26px;
+  line-height: 1;
+  transform: translate(-41px, 30px);
   color: #b82121;
+  cursor: pointer;
+  border-radius: 6px;
 }
-i.fa-home:hover
+.fa-home:hover
 {
-  color: white;
+  color: #8f1414;
+  background-color: rgba(184, 33, 33, 0.08);
 }
+
+/* Diary functional helpers matching book aesthetic */
+.date-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.autosave-status {
+  font-size: 11px;
+  color: #777;
+  text-transform: none;
+  font-style: italic;
+}
+
+.autosave-status--saved {
+  color: #2e7d32;
+}
+
+.editor-actions,
+.past-entry-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.saved-dates-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  text-indent: 0;
+}
+
+.date-chip {
+  padding: 2px 7px;
+  font-size: 11px;
+  min-width: auto;
+  background-color: #fff;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  color: #444;
+  font-family: courier, monospace;
+}
+
+.date-chip.active {
+  border-color: #cd0000;
+  color: #cd0000;
+  font-weight: bold;
+}
+
+.past-entry-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+  text-indent: 0;
+  text-transform: none;
+}
+
+.entry-timestamp {
+  font-size: 10px;
+  color: #888;
+}
+
+.past-entry-paper {
+  background-color: #fff;
+  background-image: repeating-linear-gradient(to bottom, transparent, transparent 20px, #ccc 20px, #ccc 21px);
+  background-attachment: local;
+  background-position: 0 0;
+  line-height: 21px;
+  font-size: 15px;
+  font-family: Georgia, serif;
+  color: #444;
+  padding: 0 12px;
+  border-radius: 5px;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.12);
+  white-space: pre-wrap;
+  word-break: break-word;
+  text-indent: 0;
+  text-transform: none;
+  min-height: 126px;
+  max-height: 273px;
+  overflow-y: auto;
+  margin: 0 8px 10px;
+  box-sizing: border-box;
+}
+
+/**** Delete Confirmation Dialog **/
+.confirm-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 10000;
+}
+
+.confirm-modal__card {
+  background-color: #fff;
+  background-image: repeating-linear-gradient(to bottom, transparent, transparent 20px, #e3e3e3 20px, #e3e3e3 21px);
+  border: 1px solid #dedede;
+  border-left: 3px solid #ffaa9f;
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  padding: 16px 18px;
+  width: min(100%, 320px);
+  font-family: courier, monospace;
+  color: #444;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.confirm-modal__card h5 {
+  color: #cd0000;
+  margin-bottom: 8px;
+}
+
+.confirm-modal__msg {
+  font-size: 12px;
+  line-height: 21px;
+  margin-bottom: 14px;
+  text-transform: none;
+}
+
+.confirm-modal__actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.btn-danger {
+  background-color: #cd0000;
+  color: #fff;
+  border-color: #b80000;
+}
+
+.btn-danger:hover {
+  background-color: #a80000;
+}
+
 /**** Toast Notification message **/
 
 .toast {
@@ -233,4 +413,102 @@ i.fa-home:hover
 .toast--exit {
   top: -100%;
   margin-top: -100%;
+}
+
+/**** Subtle Top-Right Animal Backup Reminder ****/
+.backup-pet {
+  position: fixed;
+  top: 10px;
+  right: 12px;
+  z-index: 9998;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+  opacity: 0;
+  transform: translateY(-16px) scale(0.92);
+  pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.backup-pet.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.backup-pet:hover .backup-pet__critter {
+  transform: translateY(-2px) rotate(-4deg);
+}
+
+.backup-pet__critter {
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.18));
+  transition: transform 0.2s ease;
+  animation: petGentleBob 2.8s ease-in-out infinite;
+}
+
+.backup-pet__bubble {
+  position: relative;
+  background: #fffdf8;
+  border: 1.5px solid #d98245;
+  border-radius: 12px;
+  padding: 5px 9px;
+  font-family: courier, monospace;
+  font-size: 11px;
+  color: #5a2d12;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.backup-pet__bubble::after {
+  content: '';
+  position: absolute;
+  right: -6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-width: 5px 0 5px 6px;
+  border-style: solid;
+  border-color: transparent transparent transparent #d98245;
+}
+
+.backup-pet__dismiss {
+  font-size: 13px;
+  line-height: 1;
+  color: #9a6b4c;
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+.backup-pet__dismiss:hover {
+  color: #cd0000;
+  background: rgba(205, 0, 0, 0.08);
+}
+
+@keyframes petGentleBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@media (max-width: 420px) {
+  .backup-pet {
+    top: 8px;
+    right: 8px;
+  }
+  .backup-pet__bubble {
+    font-size: 10px;
+    padding: 4px 7px;
+  }
+  .backup-pet__critter {
+    width: 36px;
+    height: 36px;
+  }
 }

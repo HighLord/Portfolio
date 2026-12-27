@@ -1,81 +1,146 @@
+<!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta name="viewport" content="width=device-width" initial-scale="1.0">
-  <link rel='stylesheet' type='text/css' media='screen' href='/css/diary.css'>
-  <script src="https://code.jquery.com/jquery-3.6.1.min.js" crossorigin="anonymous"></script>
-  <script src='https://kit.fontawesome.com/a9d42fc68f.js' crossorigin="anonymous"></script>
-  <script src='/js/diary.js'></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" type="text/css" media="screen" href="/css/diary.css">
+  <script src="/js/diary.js" defer></script>
   <title>My diary</title>
 </head>
-
 <body>
   <h3>My Diary</h3>
   <div class="book">
     <div class="lines"></div>
     <ul class="list">
-      <i class="fa fa-home fa-lg"></i>
-      <section id="welcome-section" style="display: none;">
+      <span class="fa fa-home fa-lg" id="home-btn" title="Home" role="button" tabindex="0" aria-label="Home">&#8962;</span>
+
+      <section id="welcome-section">
         <li style="text-align:center;">
           <h5>Welcome!</h5><br>
           <p>What would you like to do?</p>
         </li>
       </section>
-      
-      <section id="login-section" style="display: none;"><br><br><br>
+
+      <section id="view-create">
         <li style="text-align:center;">
-          <button id="register-act">Get Access</button>
+          <button type="button" id="btn-recent-entry">Recent Entry</button>
+          <button type="button" id="btn-new-entry">New Entry</button>
+          <button type="button" id="btn-backup-menu">Backup &amp; Restore</button>
         </li>
-      </section>
-
-      <section id="register" style="display: none;">
-        <li style="text-align: center;"><br>
-          <input type="email" id="email" name="email" placeholder="Email" required oninvalid="this.setCustomValidity('Please enter your email address')" oninput="this.setCustomValidity('')"><br><br>
-          <input type="password" id="pass" name="pass" placeholder="Password" required oninvalid="this.setCustomValidity('Please enter your password')" oninput="this.setCustomValidity('')"><br><br>
-          <i class="fa fa-eye password-toggle"></i>
-          <button type="submit" id="sec-register" onsubmit="return false">Get Access</button>
-        </li>
-      </section>
-
-      <section id="view-create" style="display: none;">
-        <li style="text-align:center;"><button onclick="showViewLogs()">Recent Entry</button>
-          <button onclick="showWriteNew()">New Entry</button></li>
+        <li id="quick-stats" style="text-align:center; font-size:11px; color:#777;"></li>
       </section>
 
       <section id="past-logs" style="display: none;">
-      <li>
-        <h5>View Past Diary Logs</h5>
-      </li>
-      <form onsubmit="return showDiaryEntry()">
-        <li>Enter the date of the diary entry:</li>
         <li>
-          <input type="date" id="pastDate" name="pastDate">
-          <input type="submit" value="View">
+          <h5>View Past Diary Logs</h5>
         </li>
-      </form>
+        <form id="past-log-form">
+          <li>Enter or pick the date of the diary entry:</li>
+          <li>
+            <input type="date" id="pastDate" name="pastDate">
+            <input type="submit" value="View">
+          </li>
+        </form>
+        <li id="saved-dates-row" style="display: none;">
+          <span style="font-size:11px; color:#777;">Saved dates: </span>
+          <span id="saved-dates-list" class="saved-dates-list"></span>
+        </li>
+        <li id="past-entry-display" style="display: none;">
+          <div class="past-entry-meta">
+            <strong id="past-entry-date-label"></strong>
+            <span id="past-entry-updated" class="entry-timestamp"></span>
+          </div>
+          <div id="past-entry-content" class="past-entry-paper"></div>
+          <div class="past-entry-actions">
+            <button type="button" id="btn-edit-past">Edit Entry</button>
+            <button type="button" id="btn-delete-past">Delete</button>
+            <button type="button" id="btn-back-from-past">Back</button>
+          </div>
+        </li>
       </section>
 
       <section id="new-log" style="display: none;">
-      <li>
-        <h5>Write a New Diary Entry</h5>
-      </li>
-      <form onsubmit="return saveDiaryEntry()">
-        <li><label for="date">Date:</label>
-          <input type="date" id="newDate" name="newDate" readonly>
+        <li>
+          <h5>Write a New Diary Entry</h5>
+        </li>
+        <form id="new-log-form">
+          <li class="date-status-row">
+            <div>
+              <label for="newDate">Date:</label>
+              <input type="date" id="newDate" name="newDate">
+            </div>
+            <span id="autosave-status" class="autosave-status">Ready</span>
+          </li>
+          <li>
+            <div class="paper-wrap">
+              <div class="test"></div>
+              <textarea class="line" id="note" name="note" placeholder="Dear diary..."></textarea>
+            </div>
+          </li>
+          <li class="editor-actions">
+            <input type="submit" value="Save">
+            <button type="button" id="btn-clear-note">Clear</button>
+            <button type="button" id="btn-back-from-new">Back</button>
+          </li>
+        </form>
+      </section>
+
+      <section id="backup-section" style="display: none;">
+        <li>
+          <h5>Backup &amp; Restore</h5>
         </li>
         <li>
-          <div>
-            <div class="test"></div>
-            <textarea class="line" id="note" name="note"></textarea>
-          </div>
+          <p style="text-transform:none;">All diary entries stay privately in your browser's local storage. Download a JSON backup to your phone or restore from a saved JSON file.</p>
         </li>
-        <input style="float: left;" type="submit" value="Save">
-      </form>
+        <li style="text-align:center;">
+          <button type="button" id="btn-download-json">Download JSON Backup</button>
+          <button type="button" id="btn-upload-json">Upload JSON Backup</button>
+          <input type="file" id="json-file-input" accept=".json,application/json" style="display:none;">
+        </li>
+        <li id="backup-summary" style="text-align:center; font-size:11px; color:#777; text-transform:none;"></li>
+        <li style="text-transform:none; text-align:center;">
+          <button type="button" id="btn-back-from-backup">Back</button>
+        </li>
       </section>
     </ul>
   </div>
-</body>
 
+  <div id="backup-pet" class="backup-pet" role="button" tabindex="0" aria-label="Download diary backup JSON" title="Tap to download JSON backup">
+    <div class="backup-pet__bubble">
+      <span class="backup-pet__text">Download backup?</span>
+      <span class="backup-pet__dismiss" id="backup-pet-dismiss" title="Dismiss" aria-label="Dismiss reminder">&times;</span>
+    </div>
+    <div class="backup-pet__critter" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="42" height="42" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M16 26 L12 10 L26 18 Z" fill="#e07a3f" stroke="#7c3614" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M48 26 L52 10 L38 18 Z" fill="#e07a3f" stroke="#7c3614" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M16 22 L14 13 L23 18 Z" fill="#ffd6ba"/>
+        <path d="M48 22 L50 13 L41 18 Z" fill="#ffd6ba"/>
+        <ellipse cx="32" cy="36" rx="20" ry="17" fill="#f28c4b" stroke="#7c3614" stroke-width="2"/>
+        <path d="M14 37 C18 48, 46 48, 50 37 C45 43, 38 41, 32 45 C26 41, 19 43, 14 37 Z" fill="#fff7ed"/>
+        <circle cx="24" cy="33" r="2.6" fill="#2b1d14"/>
+        <circle cx="40" cy="33" r="2.6" fill="#2b1d14"/>
+        <circle cx="24.8" cy="32.2" r="0.9" fill="#ffffff"/>
+        <circle cx="40.8" cy="32.2" r="0.9" fill="#ffffff"/>
+        <ellipse cx="32" cy="39" rx="2.6" ry="1.9" fill="#2b1d14"/>
+        <path d="M29 42 Q32 45 35 42" stroke="#2b1d14" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+        <ellipse cx="19" cy="38" rx="3" ry="1.6" fill="#ff9e9e" opacity="0.7"/>
+        <ellipse cx="45" cy="38" rx="3" ry="1.6" fill="#ff9e9e" opacity="0.7"/>
+        <ellipse cx="21" cy="52" rx="5" ry="3.2" fill="#fff7ed" stroke="#7c3614" stroke-width="1.8"/>
+        <ellipse cx="43" cy="52" rx="5" ry="3.2" fill="#fff7ed" stroke="#7c3614" stroke-width="1.8"/>
+      </svg>
+    </div>
+  </div>
+  <div id="delete-confirm-modal" class="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title" style="display:none;">
+    <div class="confirm-modal__card">
+      <h5 id="delete-modal-title">Delete Diary Entry?</h5>
+      <p id="delete-modal-msg" class="confirm-modal__msg">Are you sure you want to delete this diary entry?</p>
+      <div class="confirm-modal__actions">
+        <button type="button" id="btn-confirm-delete" class="btn-danger">Delete</button>
+        <button type="button" id="btn-cancel-delete">Cancel</button>
+      </div>
+    </div>
+  </div>
+</body>
 </html>
