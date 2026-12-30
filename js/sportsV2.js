@@ -211,6 +211,95 @@ function initSportsApp() {
         setTimeout(() => { card.style.opacity = '0'; setTimeout(() => card.remove(), 250); }, 4200);
     }
 
+    function showConfirmModal({
+        title = 'Confirm Action',
+        message = 'Are you sure you want to continue?',
+        confirmText = 'Confirm',
+        cancelText = 'Cancel',
+        tone = 'danger'
+    } = {}) {
+        return new Promise((resolve) => {
+            const prevFocused = document.activeElement;
+            const overlay = document.createElement('div');
+            overlay.className = 'confirm-modal';
+            overlay.setAttribute('role', 'dialog');
+            overlay.setAttribute('aria-modal', 'true');
+
+            const card = document.createElement('div');
+            card.className = 'confirm-modal__card';
+
+            const header = document.createElement('div');
+            header.className = 'confirm-modal__header';
+
+            const icon = document.createElement('div');
+            icon.className = 'confirm-modal__icon' + (tone === 'info' ? ' info' : '');
+            icon.setAttribute('aria-hidden', 'true');
+            icon.textContent = tone === 'danger' ? '!' : 'i';
+
+            const heading = document.createElement('h3');
+            heading.className = 'confirm-modal__title';
+            heading.textContent = title;
+            const titleId = 'confirmModalTitle_' + Date.now();
+            heading.id = titleId;
+            overlay.setAttribute('aria-labelledby', titleId);
+
+            header.appendChild(icon);
+            header.appendChild(heading);
+
+            const msgEl = document.createElement('p');
+            msgEl.className = 'confirm-modal__msg';
+            msgEl.textContent = message;
+
+            const actions = document.createElement('div');
+            actions.className = 'confirm-modal__actions';
+
+            const cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.className = 'confirm-modal__btn';
+            cancelBtn.textContent = cancelText;
+
+            const confirmBtn = document.createElement('button');
+            confirmBtn.type = 'button';
+            confirmBtn.className = 'confirm-modal__btn ' + (tone === 'danger' ? 'danger' : 'primary');
+            confirmBtn.textContent = confirmText;
+
+            actions.appendChild(cancelBtn);
+            actions.appendChild(confirmBtn);
+
+            card.appendChild(header);
+            card.appendChild(msgEl);
+            card.appendChild(actions);
+            overlay.appendChild(card);
+
+            let settled = false;
+            const close = (result) => {
+                if (settled) return;
+                settled = true;
+                document.removeEventListener('keydown', onKeyDown);
+                overlay.remove();
+                if (prevFocused && typeof prevFocused.focus === 'function') prevFocused.focus();
+                resolve(result);
+            };
+
+            const onKeyDown = (e) => {
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    close(false);
+                }
+            };
+
+            overlay.addEventListener('click', (e) => {
+                if (e.target === overlay) close(false);
+            });
+            cancelBtn.addEventListener('click', () => close(false));
+            confirmBtn.addEventListener('click', () => close(true));
+            document.addEventListener('keydown', onKeyDown);
+
+            document.body.appendChild(overlay);
+            confirmBtn.focus();
+        });
+    }
+
 
     // --- Populate Controls & Bind Topbar/Filter Events ---
     for (let tenths = 11; tenths <= 41; tenths++) {
@@ -1052,9 +1141,10 @@ function initSportsApp() {
             if (evalState.live) details.push('Live now');
             else details.push('Full time');
             if (evalState.note) details.push(evalState.note);
-            details.push(evalState.correct ? 'Pick on track' : 'Pick currently behind');
+            details.push(evalState.correct ? 'Pick on track' : (evalState.live ? 'Pick currently behind' : 'Pick lost'));
             feedLine.textContent = details.join(' · ');
             feedLine.classList.add('active');
+            feedLine.classList.toggle('lose', !evalState.correct);
         }
 
         if (prev.home !== undefined && prev.home !== null && currTotal > prevTotal) {
@@ -1440,7 +1530,14 @@ function initSportsApp() {
         }
         if (deleteButton) {
             deleteButton.onclick = async () => {
-                if (!window.confirm(`Delete saved slip (${key})? All ${validGames.length} games have finished.`)) return;
+                const confirmed = await showConfirmModal({
+                    title: 'Delete Saved Slip?',
+                    message: `Delete saved slip (${key})? All ${validGames.length} games have finished.`,
+                    confirmText: 'Delete Slip',
+                    cancelText: 'Keep Slip',
+                    tone: 'danger'
+                });
+                if (!confirmed) return;
                 deleteButton.disabled = true;
                 deleteButton.textContent = 'Deleting...';
                 let removed = false;
@@ -1625,6 +1722,16 @@ function initSportsApp() {
             };
 
             bulkDelBtn.addEventListener('click', withBtnSpinner(bulkDelBtn, 'Deleting...', async () => {
+                const count = selectedCodes.size;
+                if (count === 0) return;
+                const confirmed = await showConfirmModal({
+                    title: `Delete ${count} Saved Slip${count > 1 ? 's' : ''}?`,
+                    message: `Remove ${count} selected saved slip${count > 1 ? 's' : ''} permanently? This cannot be undone.`,
+                    confirmText: `Delete ${count} Slip${count > 1 ? 's' : ''}`,
+                    cancelText: 'Cancel',
+                    tone: 'danger'
+                });
+                if (!confirmed) return;
                 await deleteCodes(Array.from(selectedCodes));
             }));
 
@@ -1690,7 +1797,17 @@ function initSportsApp() {
                     delBtn.textContent = 'Delete';
                     delBtn.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        withBtnSpinner(delBtn, '', async () => { await deleteCodes([code]); })();
+                        withBtnSpinner(delBtn, '', async () => {
+                            const confirmed = await showConfirmModal({
+                                title: 'Delete Saved Slip?',
+                                message: `Remove saved slip (${code}) permanently?`,
+                                confirmText: 'Delete',
+                                cancelText: 'Cancel',
+                                tone: 'danger'
+                            });
+                            if (!confirmed) return;
+                            await deleteCodes([code]);
+                        })();
                     });
 
                     rightGroup.appendChild(selToggle);
