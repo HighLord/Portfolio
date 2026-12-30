@@ -301,6 +301,177 @@ function initSportsApp() {
     }
 
 
+    // --- Custom Styled Select Dropdown Enhancer ---
+    const enhancedSelects = new Map();
+    function closeAllCustomSelects(exceptWrap = null) {
+        enhancedSelects.forEach((entry, selectEl) => {
+            if (entry.wrap !== exceptWrap && entry.wrap.classList.contains('open')) {
+                entry.wrap.classList.remove('open', 'drop-up');
+                entry.trigger.setAttribute('aria-expanded', 'false');
+            }
+        });
+    }
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.custom-select')) closeAllCustomSelects();
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeAllCustomSelects();
+    });
+
+    function enhanceSelect(selectEl) {
+        if (!selectEl) return null;
+        if (enhancedSelects.has(selectEl)) {
+            enhancedSelects.get(selectEl).sync();
+            return enhancedSelects.get(selectEl);
+        }
+
+        const wrap = document.createElement('div');
+        wrap.className = 'custom-select';
+        selectEl.parentNode.insertBefore(wrap, selectEl);
+        wrap.appendChild(selectEl);
+        selectEl.style.display = 'none';
+        selectEl.tabIndex = -1;
+        selectEl.setAttribute('aria-hidden', 'true');
+
+        const trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.className = 'custom-select__trigger';
+        trigger.setAttribute('aria-haspopup', 'listbox');
+        trigger.setAttribute('aria-expanded', 'false');
+        if (selectEl.id) trigger.dataset.for = selectEl.id;
+
+        const labelSpan = document.createElement('span');
+        labelSpan.className = 'custom-select__label';
+
+        const SVG_NS = 'http://www.w3.org' + '/2000/svg';
+        const chevronSvg = document.createElementNS(SVG_NS, 'svg');
+        chevronSvg.setAttribute('class', 'custom-select__chevron');
+        chevronSvg.setAttribute('viewBox', '0 0 24 24');
+        chevronSvg.setAttribute('fill', 'none');
+        chevronSvg.setAttribute('stroke', 'currentColor');
+        chevronSvg.setAttribute('stroke-width', '2.3');
+        chevronSvg.setAttribute('stroke-linecap', 'round');
+        chevronSvg.setAttribute('stroke-linejoin', 'round');
+        chevronSvg.setAttribute('aria-hidden', 'true');
+        const chevronPath = document.createElementNS(SVG_NS, 'polyline');
+        chevronPath.setAttribute('points', '6 9 12 15 18 9');
+        chevronSvg.appendChild(chevronPath);
+
+        trigger.appendChild(labelSpan);
+        trigger.appendChild(chevronSvg);
+
+        const menu = document.createElement('div');
+        menu.className = 'custom-select__menu';
+        menu.setAttribute('role', 'listbox');
+
+        wrap.appendChild(trigger);
+        wrap.appendChild(menu);
+
+        const sync = () => {
+            const opts = Array.from(selectEl.options);
+            const selectedOpt = opts[selectEl.selectedIndex] || opts[0];
+            labelSpan.textContent = selectedOpt ? selectedOpt.textContent : '';
+            menu.innerHTML = '';
+            opts.forEach((opt, idx) => {
+                const itemBtn = document.createElement('button');
+                itemBtn.type = 'button';
+                itemBtn.className = 'custom-select__option' + (idx === selectEl.selectedIndex ? ' selected' : '');
+                itemBtn.setAttribute('role', 'option');
+                itemBtn.setAttribute('aria-selected', String(idx === selectEl.selectedIndex));
+                itemBtn.dataset.value = opt.value;
+
+                const txt = document.createElement('span');
+                txt.textContent = opt.textContent;
+
+                const chkSvg = document.createElementNS(SVG_NS, 'svg');
+                chkSvg.setAttribute('class', 'custom-select__check');
+                chkSvg.setAttribute('viewBox', '0 0 24 24');
+                chkSvg.setAttribute('fill', 'none');
+                chkSvg.setAttribute('stroke', 'currentColor');
+                chkSvg.setAttribute('stroke-width', '2.6');
+                chkSvg.setAttribute('stroke-linecap', 'round');
+                chkSvg.setAttribute('stroke-linejoin', 'round');
+                chkSvg.setAttribute('aria-hidden', 'true');
+                const chkPoly = document.createElementNS(SVG_NS, 'polyline');
+                chkPoly.setAttribute('points', '20 6 9 17 4 12');
+                chkSvg.appendChild(chkPoly);
+
+                itemBtn.appendChild(txt);
+                itemBtn.appendChild(chkSvg);
+
+                itemBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const changed = selectEl.value !== opt.value;
+                    selectEl.value = opt.value;
+                    sync();
+                    closeAllCustomSelects();
+                    trigger.focus();
+                    if (changed) selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+                menu.appendChild(itemBtn);
+            });
+        };
+
+        trigger.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const willOpen = !wrap.classList.contains('open');
+            closeAllCustomSelects(wrap);
+            if (willOpen) {
+                sync();
+                wrap.classList.add('open');
+                trigger.setAttribute('aria-expanded', 'true');
+                const rect = menu.getBoundingClientRect();
+                if (rect.bottom > window.innerHeight - 12 && trigger.getBoundingClientRect().top > rect.height + 16) {
+                    wrap.classList.add('drop-up');
+                } else {
+                    wrap.classList.remove('drop-up');
+                }
+                const activeItem = menu.querySelector('.custom-select__option.selected');
+                if (activeItem) activeItem.scrollIntoView({ block: 'nearest' });
+            } else {
+                wrap.classList.remove('open', 'drop-up');
+                trigger.setAttribute('aria-expanded', 'false');
+            }
+        });
+
+        trigger.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                const len = selectEl.options.length;
+                if (len === 0) return;
+                const dir = e.key === 'ArrowDown' ? 1 : -1;
+                const nextIdx = (selectEl.selectedIndex + dir + len) % len;
+                selectEl.selectedIndex = nextIdx;
+                sync();
+                selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        });
+
+        const observer = new MutationObserver(() => sync());
+        observer.observe(selectEl, { childList: true, subtree: true, attributes: true, attributeFilter: ['value'] });
+        selectEl.addEventListener('change', sync);
+
+        const parentLabel = selectEl.closest('label');
+        if (parentLabel) {
+            parentLabel.addEventListener('click', (e) => {
+                if (e.target === parentLabel || e.target.classList.contains('field-label')) {
+                    e.preventDefault();
+                    trigger.click();
+                }
+            });
+        }
+
+        const entry = { wrap, trigger, menu, sync };
+        enhancedSelects.set(selectEl, entry);
+        sync();
+        return entry;
+    }
+
+    function syncAllCustomSelects() {
+        enhancedSelects.forEach((entry) => entry.sync());
+    }
+
     // --- Populate Controls & Bind Topbar/Filter Events ---
     for (let tenths = 11; tenths <= 41; tenths++) {
         const odd = (tenths / 10).toFixed(1);
@@ -332,6 +503,7 @@ function initSportsApp() {
     }
     selSport.addEventListener('change', function () { updateMarketOptions(this); });
     updateMarketOptions(selSport);
+    document.querySelectorAll('select').forEach((s) => enhanceSelect(s));
 
     if (soundToggleBtn) {
         soundToggleBtn.addEventListener('click', () => {
@@ -354,6 +526,7 @@ function initSportsApp() {
             selOdds.value = '2.2';
             selMethod.value = 'mix';
             selSort.value = 'confidence';
+            syncAllCustomSelects();
             setAnalyst('Applied Safe Preset: Football, Strict (64%+), 5 games, <2.2 odds, sorted by Edge %.', 'speaking');
             logEvent('Applied Safe Preset configuration', 'info');
         });
@@ -2962,6 +3135,7 @@ function initSportsApp() {
         });
 
         controls.appendChild(typeSel);
+        enhanceSelect(typeSel);
         controls.appendChild(stakeInp);
         controls.appendChild(approveBtn);
         elManualApproveBar.appendChild(info);
@@ -3002,6 +3176,7 @@ function initSportsApp() {
             }
             sportyState.betType = pCfg.betType;
             if (elBetType) elBetType.value = pCfg.betType;
+            syncAllCustomSelects();
         }
         saveSportyPrefs();
         updateSportyWalletUI();
@@ -3016,6 +3191,7 @@ function initSportsApp() {
     if (elBetType) elBetType.value = sportyState.betType;
     if (elStakeInput) elStakeInput.value = String(sportyState.stakeNgn);
     if (elRolloverPreset) elRolloverPreset.value = sportyState.preset;
+    syncAllCustomSelects();
     updateSportyWalletUI();
 
     const toggleSportyDrawer = () => {
